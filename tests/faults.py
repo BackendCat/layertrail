@@ -1,4 +1,4 @@
-"""Rebuild twenty-six independent mutations in a temporary workspace."""
+"""Rebuild twenty-seven independent mutations in a temporary workspace."""
 import os
 import shlex
 import shutil
@@ -30,6 +30,8 @@ CHANGES = [
      "stream.Stream.test_gzip"),
     ("take the last of two images", "cli/src/image.rs", "if found.is_some() { return Err(ONE); }", "",
      "check.ImageTests.test_index_of_platforms"),
+    ("repeat one byte for two", "cli/src/deflate.rs", "if distance == 1 {", "if distance <= 2 {",
+     "stream.Stream.test_short_periods"),
     ("cut a list short", "cli/src/output.rs", "for r in rows { writeln!", "for r in rows.iter().take(1) { writeln!",
      "check.ImageTests.test_summary"),
     ("ignore the root of a pattern", "cli/src/output.rs", "pattern.strip_prefix('/')", "pattern.strip_prefix(' ')",

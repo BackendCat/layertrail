@@ -37,6 +37,12 @@ class Stream(unittest.TestCase):
             run(saved(block, data[:-1]), code=2)
             run(saved(block, data + b"x"), code=2)
 
+    def test_short_periods(self):
+        """A copy from a few bytes back reads what it has just written."""
+        payload = b"".join(bytes(range(period)) * (700 // period) for period in range(1, 40))
+        block = tar([("item", payload)])
+        self.assertEqual(report(saved(block, gzip.compress(block)))["visible"][0]["sha256"], digest(payload)[7:])
+
     def test_expansion(self):
         block = tar([("file", bytes(5 << 20))])
         self.assertEqual(report(image([block], oci=True, compressed=True))["visible"][0]["size"], 5 << 20)
