@@ -81,7 +81,8 @@ gh attestation verify "$file" --repo BackendCat/layertrail \
 Move `layertrail` into a folder on your `PATH`. Replace `IMAGE` with the name and tag of one local Linux image. Use a fresh filename for `image.tar`.
 In Bash, use `set -o pipefail` so an export error also fails the pipeline.
 
-- For Docker, pipe `docker save IMAGE | layertrail`.
+- For Docker, use `docker save IMAGE | layertrail`. In a mixed archive, only the image selected by `manifest.json` is scanned.
+  Scan each platform separately, for example `docker save --platform=linux/arm64 IMAGE | layertrail`.
 - For Podman, use `podman save IMAGE | layertrail` or `podman save --format oci-archive IMAGE | layertrail`.
 - For a registry without Docker, use [Skopeo](https://github.com/containers/skopeo). Run `skopeo copy docker://REGISTRY/IMAGE:TAG oci-archive:image.tar && layertrail image.tar` on Linux.
 - For an OCI directory, run `layertrail ./layout` on the folder containing `oci-layout` and `index.json`. The proved build needs `/proc` for this.
@@ -148,7 +149,7 @@ Rattle is a language whose compiler checks proofs about the code. It is a resear
 - With 60 layers of hard-to-compress data the archive itself reached 10 GB. It took 51 seconds with gzip or 42 seconds with zstd, both under 5 MiB.
 - `look here` goes by names. A file with an ordinary name gets none, and a harmless file can get one.
 - Labels, commands and the attestations of BuildKit aren't searched. An attestation with `mode=max` can contain build arguments.
-- Check each architecture separately, one Linux image at a time. Several images in one archive, eStargz and encrypted layers, and layers that the archive only links to are refused.
+- Without `manifest.json`, archives with several images are refused. So are eStargz, encrypted and remote layers.
 - 16 GiB for the archive and for each unpacked layer. All layers together may take at most 32 GiB stored and 32 GiB unpacked. Highly compressed or repeated layers can hit a lower limit. [All limits](checks.md).
 
 ## The Rattle library

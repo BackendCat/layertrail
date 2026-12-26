@@ -46,7 +46,7 @@ files are read and lines are written, is held by tests.
 | A marker hides older files only, also if it stands behind the new ones of its layer | proof, and tests for the translation | `Paths.root`, `ImageTests.test_masking_and_component_boundaries` |
 | A pattern also finds files that share a line, and names them | tests | `ImageTests.test_summary` |
 | A pattern also finds files whose name gives no hint | tests | `ImageTests.test_hints_are_separate_from_policy` |
-| If an archive names several platforms, the one that `manifest.json` picks is read, and without a pick the archive is refused | tests | `ImageTests.test_index_of_platforms` |
+| Multiple platforms require `manifest.json` to select one | tests | `ImageTests.test_index_of_platforms` |
 | Damage in a late layer gives no report for the earlier ones | tests | `Damage.test_regions` |
 
 ## What we rely on
