@@ -38,9 +38,9 @@ class Stream(unittest.TestCase):
             run(saved(block, data + b"x"), code=2)
 
     def test_short_periods(self):
-        """A copy from a few bytes back reads what it has just written."""
+        """A copy from a few bytes back reads what it has just written. Layers of up to 4 MiB go to Rattle's own inflate."""
         payload = b"".join(bytes(range(period)) * (700 // period) for period in range(1, 40))
-        block = tar([("item", payload)])
+        block = tar([("item", payload), ("rest", bytes(5 << 20))])
         self.assertEqual(report(saved(block, gzip.compress(block)))["visible"][0]["sha256"], digest(payload)[7:])
 
     def test_expansion(self):
