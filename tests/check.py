@@ -5,6 +5,7 @@ import io
 import json
 import os
 import random
+import re
 import shutil
 import struct
 import subprocess
@@ -52,7 +53,23 @@ class ImageTests(unittest.TestCase):
         self.assertEqual(json.loads(manifest[1])[0]["Config"], config[0])
         self.assertEqual(config[0], digest(config[1])[7:] + ".json")
         self.assertIn(b"2 hidden file versions (1 deleted, 1 replaced) in 2 layers", run(demo))
+        page = (ROOT / "README.md").read_text().split("## Install")[0]
+        example, dive, leaks = re.findall(r"```text\n(.*?)```", page, re.S)
+        self.assertEqual(example, "$ ./layertrail --example | ./layertrail\n" + run(demo).decode())
         run(demo, "--fail-if-hidden", ".env", code=1)
+        # Optional cross-check with the versions named on the page.
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "image.tar").write_bytes(demo)
+            for tool, output, status in (("DIVE", dive, 1), ("GITLEAKS", leaks, 0)):
+                if tool in os.environ:
+                    args = re.search(r"`" + tool.lower() + r" ([^`]+)`", page)[1].split()
+                    got = subprocess.run([os.environ[tool], *args], cwd=folder, timeout=20,
+                                         capture_output=True, text=True)
+                    self.assertEqual(got.returncode, status, got.stderr)
+                    if tool == "DIVE":
+                        self.assertIn(output, got.stdout)
+                    else:
+                        self.assertEqual(output, got.stdout)
         run(b"", "--example", "--json", code=2)
         self.assertIn("stdin is empty", run(b"", code=2))
         for size in range(0, len(demo) - 1024, 256):

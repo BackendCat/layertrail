@@ -1,8 +1,8 @@
 # layertrail
 
-A file deleted or replaced in a later layer stays in the saved image. Anyone who can pull the image can still read the old copy. layertrail shows which layer added it and which hid it. Use `--list` for every name. Build steps appear when the image records them.
-
-A passing check says nothing about secrets in visible files. The check matches hidden paths. It doesn't search file contents.
+Deleting `.env` in a Dockerfile can leave it readable by anyone who pulls the image.
+Before pushing, use layertrail to find the layer that still holds it.
+A clean path report says nothing about file contents. Use a content scanner to check them.
 
 [![proved build](https://github.com/BackendCat/layertrail/actions/workflows/proved.yml/badge.svg)](https://github.com/BackendCat/layertrail/actions/workflows/proved.yml)
 [![Linux and macOS](https://img.shields.io/badge/platform-Linux%20%7C%20macOS-e9a93c)](#install)
@@ -10,25 +10,38 @@ A passing check says nothing about secrets in visible files. The check matches h
 
 ## Example
 
-These two lines in a Dockerfile copy a folder with a `.env` and a password in `config.json`. Then they clean both up, one layer too late.
-
-```dockerfile
-COPY . /app
-RUN rm /app/.env && echo {} > /app/config.json
-```
-
-The program includes a small image like this. Try it without Docker.
+`COPY . /app` picked up `.env`. The next `RUN` removed it and replaced `config.json`.
+Try the [download](#install) on its [built-in image](cli/src/example.rs) without Docker.
 
 <!-- output of the next script -->
 ```text
-$ layertrail --example | layertrail
+$ ./layertrail --example | ./layertrail
 deleted "app/.env" from layer 1 step 1 COPY by layer 2 step 2 RUN - look here
 replaced "app/config.json" from layer 1 step 1 COPY by layer 2 step 2 RUN
 hidden file data: 33 bytes before compression, largest "app/config.json" (23 bytes) from layer 1
 2 hidden file versions (1 deleted, 1 replaced) in 2 layers
 ```
 
-If a real secret turns up, replace it at the place that issued it. A new image doesn't take back the copies of the old one. Then keep the secret out of the build: use `RUN --mount=type=secret`, list the file in `.dockerignore`, or copy only the finished files out of an earlier stage. A file that one `RUN` both writes and deletes never reaches a layer.
+Stop the push. The report alone exits 0. For a script, use `./layertrail --example | ./layertrail --fail-if-hidden .env` (exit 1). Exclude `.env` in `.dockerignore` and rebuild. Rotate any exposed credentials.
+Rebuilding cannot recall old copies.
+
+From the unpacked folder, save the same image with `./layertrail --example > image.tar`.
+[Dive](https://github.com/wagoodman/dive) 0.13.1 lets you browse layers and measure waste.
+`dive --ci docker-archive://image.tar` fails two efficiency checks and lists both paths.
+
+```text
+Count  Wasted Space  File Path
+    2          26 B  /app/config.json
+    2          10 B  /app/.env
+```
+
+[Gitleaks](https://github.com/gitleaks/gitleaks) 8.30.1 looks for credentials regardless of filename.
+`gitleaks dir --max-archive-depth=3 --report-format=json --report-path=- image.tar`
+reports no matches. The sample `.env` contains only `MODE=demo`.
+
+```text
+[]
+```
 
 ## Install
 
@@ -110,7 +123,7 @@ jobs:
 ```
 
 For a saved archive or OCI folder, start the path with `./` or `/`.
-Set `fail-if-hidden` to one [pattern](docs/output.md#patterns) such as `'*.key'` to replace the default `.env`.
+Set `fail-if-hidden` to one [pattern](docs/output.md#patterns) such as `'*.key'` (including subfolders) to replace the default `.env`.
 For several patterns use the CLI, for example `layertrail --fail-if-hidden .env --fail-if-hidden '*.key' image.tar`.
 A visible version alone cannot trigger this check.
 
@@ -122,11 +135,7 @@ A visible version alone cannot trigger this check.
 
 ## Compared to
 
-- [Trivy](https://trivy.dev/docs/latest/guide/scanner/secret/), [TruffleHog](https://github.com/trufflesecurity/trufflehog) and [gitleaks](https://github.com/gitleaks/gitleaks) look for secrets by their contents. Which layers they read depends on the tool and its options. TruffleHog can ask the service whether it still works. If you run only one tool, take one of these. A password that looks like an ordinary word can still pass unnoticed.
-- [dive](https://github.com/wagoodman/dive) and [Dredge](https://github.com/mthalman/dredge) let you walk through the layers and show wasted space. For looking around in an image they are the better choice.
-- `docker history --no-trunc` shows recorded build steps and can reveal build arguments. It gives no file list.
-
-layertrail works offline on a saved image. A script can check an old path even if nothing in the file looks like a key.
+[Trivy](https://trivy.dev/docs/latest/guide/scanner/secret/) and [TruffleHog](https://github.com/trufflesecurity/trufflehog) also scan contents. Check which layers your settings cover. TruffleHog can verify credentials with their issuer. [Dredge](https://github.com/mthalman/dredge) explores layers. `docker history --no-trunc` shows recorded build steps and arguments.
 
 ## Guarantees
 
@@ -139,7 +148,7 @@ Rattle is a language whose compiler checks proofs about the code. It is a resear
 - With 60 layers of hard-to-compress data the archive itself reached 10 GB. It took 51 seconds with gzip or 42 seconds with zstd, both under 5 MiB.
 - `look here` goes by names. A file with an ordinary name gets none, and a harmless file can get one.
 - Labels, commands and the attestations of BuildKit aren't searched. An attestation with `mode=max` can contain build arguments.
-- One Linux image at a time. Several images in one archive, eStargz and encrypted layers, and layers that the archive only links to are refused.
+- Check each architecture separately, one Linux image at a time. Several images in one archive, eStargz and encrypted layers, and layers that the archive only links to are refused.
 - 16 GiB for the archive and for each unpacked layer. All layers together may take at most 32 GiB stored and 32 GiB unpacked. Highly compressed or repeated layers can hit a lower limit. [All limits](checks.md).
 
 ## The Rattle library
