@@ -58,7 +58,7 @@ Start in an empty folder. This unpacks one static program and runs the example. 
 curl -fLO "https://github.com/BackendCat/layertrail/releases/download/v0.2.3/layertrail-0.2.3-linux-x86_64.tar.gz{,.sha256}" &&
   sha256sum -c layertrail-0.2.3-linux-x86_64.tar.gz.sha256 &&
   tar -xf layertrail-0.2.3-linux-x86_64.tar.gz &&
-  cd layertrail-0.2.3-linux-x86_64 &&
+  cd ./layertrail-0.2.3-linux-x86_64 &&
   ./layertrail --example | ./layertrail
 ```
 
