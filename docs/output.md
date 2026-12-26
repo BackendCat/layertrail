@@ -77,8 +77,8 @@ or 1. After a failed write there can be a part of it.
   Deletion markers are excluded.
 - `layers` runs from the base up. Each entry has `layer`, counted from 1, its
   history `step` or null, the unpacked size in `bytes`, the checked `diff_id`
-  and the `sha256` of the stored layer or null. `repeated_layers` counts layers
-  that appear more than once. Each appearance is a layer of its own.
+  and the `sha256` of the stored layer or null. Each reference adds a layer.
+  `repeated_layers` counts references after the first to each stored layer.
 - `outside_image` counts the files of an archive that don't belong to the image,
   and their bytes. It is null for a folder.
 - `visible` and `hidden` contain all entries. In `id` order, layer entries come
