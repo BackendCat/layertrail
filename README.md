@@ -35,9 +35,9 @@ Count  Wasted Space  File Path
     2          10 B  /app/.env
 ```
 
-[Gitleaks](https://github.com/gitleaks/gitleaks) 8.30.1 looks for credentials regardless of filename.
+[Gitleaks](https://github.com/gitleaks/gitleaks) 8.30.1 checks contents for credentials. Its defaults skip some paths.
 `gitleaks dir --max-archive-depth=3 --report-format=json --report-path=- image.tar`
-reports no matches. The sample `.env` contains only `MODE=demo`.
+finds no matches. This `.env` holds only `MODE=demo`.
 
 ```text
 []
