@@ -81,16 +81,16 @@ or 1. After a failed write there can be a part of it.
   that appear more than once. Each appearance is a layer of its own.
 - `outside_image` counts the files of an archive that don't belong to the image,
   and their bytes. It is null for a folder.
-- `visible` and `hidden` together hold every entry of every layer. Sorted by `id`
-  they are in the order in which they were read.
+- `visible` and `hidden` contain all entries. In `id` order, layer entries come
+  first in archive order, then inferred parent folders.
 - `path` counts from the root, without a leading slash. `kind` is `file`,
   `directory`, `hardlink`, `symlink`, `device`, `fifo`, `whiteout` or `opaque`.
   The last two are the markers with which a layer deletes.
 - `reason` is `deleted`, `replaced` or `marker`, and null for a visible entry.
   `hidden_by` is the first later layer that hid the entry.
   See [the rules](../definition.md).
-- `synthetic` marks a parent folder that no layer lists. It has no `header`,
-  `offset` or `mode`. For other entries, `header` and `offset` are positions in
+- `synthetic` marks a parent inferred when no directory was available. Its `header`,
+  `offset` and `mode` are null. Otherwise `header` and `offset` are positions in
   the unpacked layer. A sparse file can have several pieces after `offset`.
 - `origin` is the `id` of the regular file that holds the bytes. A hard link can
   stay when that file is deleted.
