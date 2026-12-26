@@ -73,8 +73,8 @@ or 1. After a failed write there can be a part of it.
 
 - `config_sha256` names the configuration of the image. `manifest_sha256` is null
   if the archive has no OCI manifest.
-- `matches` is the number of hidden entries that a pattern names, folders
-  included. An entry counts once.
+- `matches` counts each hidden entry matching any pattern once. Folders count.
+  Deletion markers are excluded.
 - `layers` runs from the base up. Each entry has `layer`, counted from 1, its
   history `step` or null, the unpacked size in `bytes`, the checked `diff_id`
   and the `sha256` of the stored layer or null. `repeated_layers` counts layers
