@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.3 - 2026-12-26
+
+- A Rattle project can now depend on `layercheck` without adding
+  passhash to its root module. Only the command needs those sources.
+  The library interface and command behaviour are unchanged.
+
 ## 0.2.2 - 2026-12-26
 
 - Refuse `--fail-if-hidden` patterns that contain a `..` step, name a

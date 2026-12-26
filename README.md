@@ -42,18 +42,18 @@ Start in an empty folder. The archive contains one static program. The last line
 
 <!-- script -->
 ```sh
-curl -fLO "https://github.com/BackendCat/layertrail/releases/download/v0.2.2/layertrail-0.2.2-linux-x86_64.tar.gz{,.sha256}" &&
-  sha256sum -c layertrail-0.2.2-linux-x86_64.tar.gz.sha256 &&
-  tar -xf layertrail-0.2.2-linux-x86_64.tar.gz &&
-  cd layertrail-0.2.2-linux-x86_64 &&
+curl -fLO "https://github.com/BackendCat/layertrail/releases/download/v0.2.3/layertrail-0.2.3-linux-x86_64.tar.gz{,.sha256}" &&
+  sha256sum -c layertrail-0.2.3-linux-x86_64.tar.gz.sha256 &&
+  tar -xf layertrail-0.2.3-linux-x86_64.tar.gz &&
+  cd layertrail-0.2.3-linux-x86_64 &&
   ./layertrail --example | ./layertrail
 ```
 
 The checksum detects a damaged download. To check the origin, use a current [GitHub CLI](https://cli.github.com) signed in to GitHub. Run this in the download folder before unpacking. Stop if verification fails.
 
 ```sh
-gh attestation verify layertrail-0.2.2-linux-x86_64.tar.gz --repo BackendCat/layertrail \
-  --source-ref refs/tags/v0.2.2 \
+gh attestation verify layertrail-0.2.3-linux-x86_64.tar.gz --repo BackendCat/layertrail \
+  --source-ref refs/tags/v0.2.3 \
   --signer-workflow BackendCat/layertrail/.github/workflows/release.yml
 ```
 
@@ -61,7 +61,7 @@ For an optional download, set `file` to its archive name as in the [Mac and Linu
 
 ```sh
 gh attestation verify "$file" --repo BackendCat/layertrail \
-  --source-ref refs/tags/v0.2.2 \
+  --source-ref refs/tags/v0.2.3 \
   --signer-workflow BackendCat/layertrail/.github/workflows/unproved.yml
 ```
 
@@ -141,6 +141,16 @@ Rattle is a language whose compiler checks proofs about the code. It is a resear
 - Labels, commands and the attestations of BuildKit aren't searched. An attestation with `mode=max` can contain build arguments.
 - One Linux image at a time. Several images in one archive, eStargz and encrypted layers, and layers that the archive only links to are refused.
 - 16 GiB for the archive and for each unpacked layer. All layers together may take at most 32 GiB stored and 32 GiB unpacked. Highly compressed or repeated layers can hit a lower limit. [All limits](checks.md).
+
+## The Rattle library
+
+In a Rattle project, add `"@layertrail//:layercheck"` to the target's `deps`.
+Only the command needs passhash. Add these lines to your root `MODULE.bazel`.
+
+```python
+bazel_dep(name = "layertrail")
+git_override(module_name = "layertrail", remote = "https://github.com/BackendCat/layertrail.git", tag = "v0.2.3")
+```
 
 ## More
 
