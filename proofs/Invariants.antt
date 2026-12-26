@@ -8,10 +8,9 @@ from Rattle.layercheck.specs use Pax
 from Rattle.layercheck.crate.given use decimal-given, sparse_extent-given
 from Rattle.layercheck.specs use decimal as digits, Sparse
 
-from Rattle.layercheck.crate.given use admit-given, extend-given
 from Rattle.layercheck.specs use offsets, records
-from Rattle.layercheck.crate.given use receipt-given, zeros-given, magnitude-given
-from Rattle.layercheck.specs use Deliver, Delivered, Zeros, magnitude as value
+from Rattle.layercheck.crate.given use zeros-given, magnitude-given
+from Rattle.layercheck.specs use Zeros, magnitude as value
 from Rattle.layercheck.crate.given use classify-given
 from Rattle.layercheck.specs use classify as answers
 from std.Bool use true
@@ -42,22 +41,6 @@ zeros = record {
 abbrev pub magnitude {𝓁} : magnitude-given {𝓁, _}
 magnitude = record {
   loop-digit = λ now. value now.binary now.n now.digit-iterator ≡ value now.binary 0 now.field.now;
-}
-
-abbrev pub receipt {𝓁} : receipt-given {𝓁, _}
-receipt = record {
-  loop-span = λ now. Deliver now.pax now.bytes.now now.span-iterator now.pending.now →
-    Delivered now.bytes.now now.spans.now now.sent.now;
-}
-
-abbrev pub admit {𝓁} : (g : _) → admit-given {𝓁, _} g
-admit g = record {
-  loop-row = λ now. now.sent ++ offsets now.row-iterator ≡ offsets now.rows;
-}
-
-abbrev pub extend {𝓁} : (g : _) → extend-given {𝓁, _} g
-extend g = record {
-  loop-item = λ now. now.out ++ records now.item-iterator ≡ now.args.prior ++ records now.args.rows;
 }
 
 abbrev pub decimal {𝓁} : decimal-given {𝓁, _}

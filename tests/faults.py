@@ -1,4 +1,4 @@
-"""Rebuild sixteen independent mutations in a temporary workspace."""
+"""Rebuild twenty-one independent mutations in a temporary workspace."""
 import os
 import shlex
 import shutil
@@ -36,6 +36,16 @@ CHANGES = [
      "check.ImageTests.test_patterns"),
     ("report an empty variable", "cli/src/output.rs", "variable.filled && !name.ends_with", "!name.ends_with",
      "check.ImageTests.test_variables"),
+    ("count hidden aliases", "cli/src/output.rs", "row.origin != Some(id)", "row.origin.is_none()",
+     "check.ImageTests.test_hidden_bytes"),
+    ("ignore live aliases", "cli/src/output.rs", " || live[id]", "",
+     "check.ImageTests.test_hidden_bytes"),
+    ("choose smallest", "cli/src/output.rs", "row.size > prior.size", "row.size < prior.size",
+     "check.ImageTests.test_hidden_bytes"),
+    ("forget earlier sizes", "cli/src/output.rs", "bytes += row.size;", "bytes = row.size;",
+     "check.ImageTests.test_hidden_bytes"),
+    ("change first tie", "cli/src/output.rs", "row.size > prior.size", "row.size >= prior.size",
+     "check.ImageTests.test_hidden_bytes"),
 ]
 
 

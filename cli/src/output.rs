@@ -244,6 +244,25 @@ impl Options {
                 command(inv, lost.unwrap_or(high)))?;
         }
         if shortened { writeln!(out, "--list names every file")?; }
+
+        // Only a regular file owns data. A visible hard link keeps its origin live.
+        let mut live = vec![false; inv.rows.len()];
+        for row in &inv.rows {
+            if row.reason.is_none() {
+                if let Some(id) = row.origin { live[id] = true; }
+            }
+        }
+        let mut bytes = 0usize;
+        let mut largest: Option<&Row> = None;
+        for (id, row) in inv.rows.iter().enumerate() {
+            if row.origin != Some(id) || live[id] || row.size == 0 { continue; }
+            bytes += row.size;
+            if largest.map_or(true, |prior| row.size > prior.size) { largest = Some(row); }
+        }
+        if let Some(row) = largest {
+            writeln!(out, "{} hidden file byte{} (logical), largest {} ({} byte{}) from layer {}",
+                bytes, plural(bytes), quoted(&row.path), row.size, plural(row.size), row.layer)?;
+        }
         Ok(())
     }
 

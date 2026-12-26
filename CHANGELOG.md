@@ -1,6 +1,13 @@
 # Changelog
 
-## 0.1.1 - 2026-12-26
+## 0.2.0 - 2026-12-26
+
+The default report gives the logical size of hidden file data and names
+the largest version. A visible hard link keeps the data out of that sum.
+JSON, list output, history and exit statuses keep their formats.
+
+For library users, the streaming reader replaces the unused whole-buffer
+functions `receipt`, `admit` and `extend`. These three were removed.
 
 Checking an image now needs only passhash 0.3.0 for SHA-256. Building Layertrail no longer pulls in
 Attested, Treelog or Ratchet. The reports and exit statuses stay the same.

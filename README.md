@@ -22,6 +22,7 @@ The program has a small made-up image like this inside:
 $ layertrail --example | layertrail
 deleted "app/.env" from layer 1 step 1 COPY by layer 2 step 2 RUN - look here
 replaced "app/config.json" from layer 1 step 1 COPY by layer 2 step 2 RUN
+33 hidden file bytes (logical), largest "app/config.json" (23 bytes) from layer 1
 2 hidden file versions (1 deleted, 1 replaced) in 2 layers
 ```
 
@@ -33,20 +34,21 @@ One static file for x86-64 Linux. The last line is the example above:
 
 <!-- script -->
 ```sh
-curl -fLO "https://github.com/BackendCat/layertrail/releases/download/v0.1.1/layertrail-0.1.1-linux-x86_64.tar.gz{,.sha256}" &&
-  sha256sum -c layertrail-0.1.1-linux-x86_64.tar.gz.sha256 &&
-  tar -xf layertrail-0.1.1-linux-x86_64.tar.gz &&
-  cd layertrail-0.1.1-linux-x86_64 &&
+curl -fLO "https://github.com/BackendCat/layertrail/releases/download/v0.2.0/layertrail-0.2.0-linux-x86_64.tar.gz{,.sha256}" &&
+  sha256sum -c layertrail-0.2.0-linux-x86_64.tar.gz.sha256 &&
+  tar -xf layertrail-0.2.0-linux-x86_64.tar.gz &&
+  cd layertrail-0.2.0-linux-x86_64 &&
   ./layertrail --example | ./layertrail
 ```
 
-The `.sha256` shows only that the archive arrived whole. With [gh](https://cli.github.com), `gh attestation verify layertrail-0.1.1-linux-x86_64.tar.gz --repo BackendCat/layertrail` shows that GitHub built it from this repository.
+The `.sha256` shows only that the archive arrived whole. With [gh](https://cli.github.com), `gh attestation verify layertrail-0.2.0-linux-x86_64.tar.gz --repo BackendCat/layertrail` shows that GitHub built it from this repository.
 
 Move `layertrail` into a folder on your `PATH`. Choose one Linux image.
 In Bash, use `set -o pipefail` so an export error also fails the pipeline.
 
 - For Docker, pipe `docker save IMAGE | layertrail`.
 - For Podman, use `podman save IMAGE | layertrail` or `podman save --format oci-archive IMAGE | layertrail`.
+- For a registry without Docker, use [Skopeo](https://github.com/containers/skopeo). Run `skopeo copy docker://REGISTRY/IMAGE:TAG oci-archive:image.tar && layertrail image.tar` on Linux.
 - For an OCI directory, run `layertrail ./layout` on the folder containing `oci-layout` and `index.json`.
 - For Buildx, use `docker buildx build --output type=oci,dest=image.tar . && layertrail image.tar` with an OCI exporter. With `--load`, use Docker above.
 
@@ -57,6 +59,7 @@ A saved file or OCI folder needs no extra copy.
 
 - First come the lines that end in `look here`: names such as `.env`, `id_ed25519` or `.git/config`, and variables such as `NPM_TOKEN` whose value stays in the image as a build argument or `ENV`.
 - Then come all other hidden files. More than three under one folder share a line, and so do the files that each package installation rewrites. `--list` names every file, `--json` gives [all details](docs/output.md).
+- The byte count shows how much regular file data has no visible name left and where the largest such file came from. Compression and sharing affect the space you can save. For a multi-stage build, check the image you ship. Files left in a different stage do not count.
 - It never prints the contents of a file or the value of a variable. Paths can still tell something, so mind who reads the log.
 
 ## In GitHub Actions

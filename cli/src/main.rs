@@ -12,7 +12,7 @@ mod tree;
 use std::io::{self, Write};
 
 type Check<T> = Result<T, &'static str>;
-const VERSION: &str = "0.1.1";
+const VERSION: &str = "0.2.0";
 const MIB: usize = 1048576;
 const INPUT: usize = 16384 * MIB;
 const DECODED: usize = 16384 * MIB;

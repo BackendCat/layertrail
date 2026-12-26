@@ -32,7 +32,7 @@ done
 python3 -B tests/faults.py
 ```
 
-`faults.py` plants sixteen faults, one after the other, in a copy of the source. The
+`faults.py` plants twenty-one faults, one after the other, in a copy of the source. The
 first six have to be refused by a proof, the others found by a test that
 it names. If you move code that it changes, adapt the list.
 
@@ -56,5 +56,5 @@ makes of them. It creates images and containers named `layertrail-...` and remov
 
 Add a test that fails without your change. Keep the [promises](docs/guarantees.md), the
 [limits](checks.md) and the [changelog](CHANGELOG.md) in step with it.
-`tools/release.sh 0.1.1 "$LAYERTRAIL_BIN"` makes the archive of a release in
+`tools/release.sh 0.2.0 "$LAYERTRAIL_BIN"` makes the archive of a release in
 `.scratch/release` from a clean checkout.

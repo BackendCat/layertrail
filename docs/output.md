@@ -23,6 +23,13 @@ If a layer hides more than three files under one folder, they share a line with
 their number. Files that a package manager rewrites with each installation share
 a line per layer. `--list` names every file.
 
+When any regular file data has lost all its names, the summary gives the
+total logical bytes and the largest such version (first in archive order
+on a tie). A live hard link keeps the bytes out of this total. Losing the
+last link counts the original data once. Separate writes count separately,
+even with identical contents. Holes in sparse files count toward length.
+This cannot predict compressed size or space freed by a rebuild.
+
 The number in the last line counts regular files, hard links and symlinks.
 Directories, devices and markers aren't counted. `not scanned` counts files that
 lie in the archive but don't belong to the image. `docker save` always writes

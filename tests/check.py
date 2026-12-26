@@ -434,12 +434,28 @@ class ImageTests(unittest.TestCase):
             'replaced 1 package manager file from layer 1 step 2 unknown by layer 2 step 3 unknown',
             'replaced "srv/app/config.json" from layer 1 step 2 unknown by layer 2 step 3 unknown',
             '--list names every file',
+            '177 hidden file bytes (logical), largest "usr/lib/gcc/part/0" (4 bytes) from layer 1',
             '45 hidden file versions (43 deleted, 2 replaced) in 2 layers'])
         picked = run(source, "--fail-if-hidden", "usr/lib/gcc/part/7", "--fail-if-hidden", "token", code=1)
         self.assertIn(b'deleted "usr/lib/gcc/part/7" from layer 1 step 2 unknown by layer 2 step 3 unknown - matches\n', picked)
         self.assertIn(b"- look here, matches\n", picked)
         self.assertIn(b"deleted 39 files", picked)
         self.assertIn(b"2 matching hidden versions", picked)
+
+    def test_hidden_bytes(self):
+        # Hide two names of a single file. Another file still has a live name.
+        # The symlink has a length but no regular file data.
+        base = tar([("tool", b"12345"), ("alias", (HARD, "tool")),
+                    ("old", b"still here"), ("keep", (HARD, "old")),
+                    ("sym", (SYM, "/long/path")), ("cfg", b"abc")])
+        top = tar([(".wh." + name, b"") for name in ["tool", "alias", "old", "sym"]] + [("cfg", b"d")])
+        source = image([base, top])
+        self.assertIn(b'8 hidden file bytes (logical), largest "tool" (5 bytes) from layer 1', run(source))
+        self.assertNotIn(b"hidden file bytes", run(source, "--list"))
+        self.assertNotIn(b"hidden file bytes", run(image([base, tar([(".wh.old", b"")])])))
+        # A repeated write is another version even if the content is identical.
+        repeated = image([tar([("a", b"xx")]), tar([("a", b"xx")]), tar([("a", b"")])])
+        self.assertIn(b'4 hidden file bytes (logical), largest "a" (2 bytes) from layer 1', run(repeated))
 
     def test_group_sizes(self):
         # Three losses keep their names, four share a line. A symlink is a loss like a file.

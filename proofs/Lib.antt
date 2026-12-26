@@ -10,8 +10,6 @@ from Rattle.layercheck.crate.needs use sparse_extent-pages-preserved-goal
 
 from Prim.Native.Nat use suc, ◌+◌
 from Rattle.core.specs.Lemmas.Auto use auto, with_lists
-from Rattle.layercheck.specs use Deliver
-from Rattle.layercheck.crate.needs use receipt-loop-span-preserved-goal
 from native.List use length-append, drop, length-drop, length
 from std.List use [], ◌∷◌, append-nil, append_assoc
 from std.Logic use inl, inr
@@ -24,18 +22,6 @@ pub mod Paths
 pub mod Occurrences
 
 pub ruleset default_tactic = (auto, with_lists, append-nil, append_assoc)
-
-pub receipt-loop-span-preserved {𝓁} : receipt-loop-span-preserved-goal {𝓁}
-receipt-loop-span-preserved k later =
-  let tag = k.element-bytes.value in
-  let extent = k.measure-updated.ensures.value _ k.in-Some-measure.is in
-  let pad = k.zeros-2.ensures.value k.if-not-zeros-2.is in
-  let step : Deliver k.loop-span.pax k.args.bytes.now
-        ((k.in-Some.field-0.now.0, k.in-Some.field-0.now.1) ∷ k.borrow-next.new) k.loop-span.pending.now =
-    (tag, grind, k.element-bytes-2.value, k.in-Some-measure.field-0, grind,
-     grind (length-drop (k.at.result + 512) k.args.bytes.now), grind (extent),
-     grind (pad), k.if-not-extension.pending.now, grind, grind) in
-  k.loop-span.invariant (grind (step))
 
 pub sparse_extent-pages-preserved {𝓁} : sparse_extent-pages-preserved-goal {𝓁}
 sparse_extent-pages-preserved k (n, links, size) =
