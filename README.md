@@ -149,7 +149,8 @@ Rattle is a language whose compiler checks proofs about the code. It is a resear
 - With 60 layers of hard-to-compress data the archive itself reached 10 GB. It took 51 seconds with gzip or 42 seconds with zstd, both under 5 MiB.
 - `look here` goes by names. A file with an ordinary name gets none, and a harmless file can get one.
 - Labels, commands and the attestations of BuildKit aren't searched. An attestation with `mode=max` can contain build arguments.
-- Without `manifest.json`, archives with several images are refused. So are eStargz, encrypted and remote layers.
+- Without `manifest.json`, archives with several images are refused. Encrypted layers and layers available only by URL are refused.
+- An eStargz layer can pass as ordinary gzip. The scan lists its index as a file and can differ from the mounted image.
 - 16 GiB for the archive and for each unpacked layer. All layers together may take at most 32 GiB stored and 32 GiB unpacked. Highly compressed or repeated layers can hit a lower limit. [All limits](checks.md).
 
 ## The Rattle library
