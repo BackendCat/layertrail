@@ -16,7 +16,7 @@ files are read and lines are written, is held by tests.
 | No entry of a layer is dropped or moved between reading and the report | proof, and tests for reading the names | `seal`, `Stream.delivered`, `decide`, `many.measure` |
 | A layer that differs from the digest, size or DiffID in the image is refused | tests; the SHA-256 is proved | `ImageTests.test_descriptor_and_diff_id`, `Hostile.test_sources`, `Damage.test_regions` |
 | Damaged gzip and Zstandard data is refused | tests | `Stream.test_gzip`, `Stream.test_window`, `ImageTests.test_zstd` |
-| Empty input, or input that was cut off, never looks like a clean image | tests | `ImageTests.test_example`, `Damage.test_regions` |
+| A tar archive needs complete members and two zero end blocks. Extra zero blocks can go missing undetected | tests | `ImageTests.test_example`, `Damage.test_regions` |
 | The copy of a pipe has no name on the disk while it holds data | tests | `ImageTests.test_spool` |
 
 ### Find what is hidden
