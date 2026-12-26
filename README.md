@@ -42,13 +42,16 @@ curl -fLO "https://github.com/BackendCat/layertrail/releases/download/v0.1.0/lay
 
 The `.sha256` shows only that the archive arrived whole. With [gh](https://cli.github.com), `gh attestation verify layertrail-0.1.0-linux-x86_64.tar.gz --repo BackendCat/layertrail` shows that GitHub built it from this repository.
 
-Move `layertrail` into a folder on your `PATH`. Then:
+Move `layertrail` into a folder on your `PATH`. Choose one Linux image.
+In Bash, use `set -o pipefail` so an export error also fails the pipeline.
 
-```sh
-docker save IMAGE | layertrail
-```
+- For Docker, pipe `docker save IMAGE | layertrail`.
+- For Podman, use `podman save IMAGE | layertrail` or `podman save --format oci-archive IMAGE | layertrail`.
+- For an OCI directory, run `layertrail ./layout` on the folder containing `oci-layout` and `index.json`.
+- For Buildx, use `docker buildx build --output type=oci,dest=image.tar . && layertrail image.tar` with an OCI exporter. With `--load`, use Docker above.
 
-`podman save IMAGE | layertrail` works too. A pipe needs room for one copy of the image in `$TMPDIR`, or in `/tmp`. A saved file or an OCI folder as an argument needs none.
+A pipe needs room for a copy of the image in `$TMPDIR` or `/tmp`.
+A saved file or OCI folder needs no extra copy.
 
 ## What it shows
 
@@ -56,23 +59,39 @@ docker save IMAGE | layertrail
 - Then come all other hidden files. More than three under one folder share a line, and so do the files that each package installation rewrites. `--list` names every file, `--json` gives [all details](docs/output.md).
 - It never prints the contents of a file or the value of a variable. Paths can still tell something, so mind who reads the log.
 
-## In CI
+## In GitHub Actions
 
-This step fails if one of these files is hidden in the image:
+After building and before pushing, stop if a layer hides a file named `.env`.
+The job summary names the paths. Anyone who can see the run can read them.
 
 ```yaml
-- name: No secrets in deleted files
-  shell: bash
-  run: docker save "$IMAGE" | layertrail --fail-if-hidden .env --fail-if-hidden '*.key' --fail-if-hidden /app/config.json
+name: layertrail
+on: push
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: docker build -t local:check .
+      - uses: BackendCat/layertrail@843467f0fea2ea6187d6cb992f5595b7590a2400
+        with:
+          image: local:check
 ```
+
+For a saved archive or OCI folder, start the path with `./` or `/`.
+Set `fail-if-hidden` to one [pattern](docs/output.md#patterns) such as `'*.key'` to replace the default `.env`.
+For several patterns use the CLI, for example `layertrail --fail-if-hidden .env --fail-if-hidden '*.key' image.tar`.
+A visible version alone cannot trigger this check.
 
 | Exit status | Meaning |
 | --- | --- |
 | 0 | The image was read to the end. There can still be hidden files, also with `look here` |
 | 1 | The same, and a hidden file or folder matches a pattern |
 | 2 | No result: the input is damaged, not supported or not there |
-
-`shell: bash` turns on `pipefail`, so a failed `docker save` fails the step as well. Without it, layertrail refuses the empty or cut input with status 2.
 
 ## Compared to
 
