@@ -43,7 +43,7 @@ files are read and lines are written, is held by tests.
 
 | Promise | Held by | Where |
 | --- | --- | --- |
-| A marker hides older files only, also if it stands behind the new ones of its layer | proof, and tests for the translation | `Paths.root`, `ImageTests.test_masking_and_component_boundaries` |
+| Markers hide only older files. Opaque markers may come last. Explicit whiteouts must precede their targets and descendants | proof of visibility, tests of order | `Paths.root`, `ImageTests.test_masking_and_component_boundaries`, `ImageTests.test_refusals` |
 | A pattern also finds files that share a line, and names them | tests | `ImageTests.test_summary` |
 | A pattern also finds files whose name gives no hint | tests | `ImageTests.test_hints_are_separate_from_policy` |
 | Multiple platforms require `manifest.json` to select one | tests | `ImageTests.test_index_of_platforms` |
