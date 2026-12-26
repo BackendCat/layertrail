@@ -126,9 +126,8 @@ jobs:
 ```
 
 For a saved archive or OCI folder, start the path with `./` or `/`.
-Set `fail-if-hidden` to one [pattern](docs/output.md#patterns) such as `'*.key'` (including subfolders) to replace the default `.env`.
-For several patterns use the CLI, for example `layertrail --fail-if-hidden .env --fail-if-hidden '*.key' image.tar`.
-A visible version alone cannot trigger this check.
+`fail-if-hidden` takes one [pattern](docs/output.md#patterns) up to 512 bytes. Use `'*.key'` to replace `.env`, including in subfolders.
+For both, run `layertrail --fail-if-hidden .env --fail-if-hidden '*.key' image.tar`. Visible versions never match.
 
 | Exit status | Meaning |
 | --- | --- |
@@ -153,7 +152,7 @@ Rattle is a language whose compiler checks proofs about the code. It is a resear
 - Labels, commands and the attestations of BuildKit aren't searched. An attestation with `mode=max` can contain build arguments.
 - Without `manifest.json`, archives with several images are refused. Encrypted layers and layers available only by URL are refused.
 - An eStargz layer can pass as ordinary gzip. The scan lists its index as a file and can differ from the mounted image.
-- 16 GiB for the archive and for each unpacked layer. All layers together may take at most 32 GiB stored and 32 GiB unpacked. Highly compressed or repeated layers can hit a lower limit. [All limits](checks.md).
+- The archive and each unpacked layer must fit in 16 GiB. Layers total at most 32 GiB stored and 32 GiB unpacked. Repeated or highly compressed layers can hit a lower [limit](checks.md).
 
 ## The Rattle library
 

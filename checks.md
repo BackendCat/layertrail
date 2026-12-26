@@ -74,7 +74,7 @@ Tests hold the rest:
 
 ## Limits
 
-An input beyond a limit is refused with status 2.
+Exceeding a limit gives status 2.
 
 | What | At most |
 | --- | --- |
@@ -86,10 +86,11 @@ An input beyond a limit is refused with status 2.
 | Files in the archive | 8192 |
 | Headers of all layers, extensions included | 2 million |
 | Different paths, folders included | 1 million |
-| Rows of the report, folders that no layer lists included | 2 million |
-| Text of all paths in the headers, and of all different paths | 256 MiB each |
+| Report rows, including inferred folders | 2 million |
+| Path text in headers, distinct path text | 256 MiB each |
 | One path or link | 4096 bytes, 128 parts, 255 bytes per part |
 | Steps to parent folders, and work on hidden or visible | 20 million and 100 million |
+| Patterns | 32 of 512 bytes each |
 | Steps for matching patterns | 100 million |
 | One JSON document | 8 MiB, 48 levels, 262144 values |
 | Index | 512 images, 5 levels |

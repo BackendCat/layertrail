@@ -46,9 +46,9 @@ This never changes the exit status. `--history` names all variables and steps.
 
 ## Patterns
 
-`--fail-if-hidden GLOB` can be given up to 32 times. Put quotes around a pattern
-with `*` or `?`. `*` stands for any number of characters, slashes too, and `?`
-for one. Upper and lower case differ. Brackets are refused.
+Use `--fail-if-hidden GLOB` up to 32 times. Each pattern allows up to 512 bytes,
+including slashes and wildcards. Quote patterns containing `*` (any number of
+characters) or `?` (one). Both match slashes. Case matters. Brackets are refused.
 
 | Pattern | Matches |
 | --- | --- |
