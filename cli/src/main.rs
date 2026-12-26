@@ -13,7 +13,7 @@ use std::io::{self, IsTerminal, Write};
 use std::time::Instant;
 
 type Check<T> = Result<T, &'static str>;
-const VERSION: &str = "0.2.1";
+const VERSION: &str = "0.2.2";
 const MIB: usize = 1048576;
 const INPUT: usize = 16384 * MIB;
 const DECODED: usize = 16384 * MIB;
@@ -81,6 +81,38 @@ Reads what docker save and podman save write, and OCI archives or folders.
 Exit status: 0 the image was read, 1 a pattern matched, 2 no result.
 File contents and values of variables are never printed.";
 
+// Can this part match one name? Give each ? an ordinary ASCII letter.
+// Stars can disappear, or supply a letter to avoid a reserved name.
+fn fits(part: &str) -> bool {
+    if matches!(part, "" | "." | "..") || part.starts_with(".wh.") { return false; }
+    if part.len() <= tar::MAX_PART { return true; }
+    let shortest = part.replace('*', "");
+    shortest.len() < tar::MAX_PART || (shortest.len() == tar::MAX_PART && !shortest.starts_with(".wh."))
+}
+
+// Fewest complete names before each possible start. A ? can be a slash.
+// A * can supply a slash and letters on both sides, so keep it in both parts.
+fn possible(pattern: &str) -> bool {
+    let path = pattern.strip_prefix('/').unwrap_or(pattern);
+    let mut depth = vec![tar::MAX_PARTS + 1; path.len() + 1];
+    depth[0] = 0;
+    for start in 0..path.len() {
+        if depth[start] >= tar::MAX_PARTS { continue; }
+        let rest = &path[start..];
+        if !rest.contains('/') && fits(rest) { return true; }
+        for (i, c) in rest.char_indices() {
+            if !matches!(c, '/' | '?' | '*') { continue; }
+            let end = if c == '*' { i + 1 } else { i };
+            let next = start + if c == '*' { i } else { i + 1 };
+            if fits(&rest[..end]) {
+                depth[next] = depth[next].min(depth[start] + 1);
+            }
+            if c == '/' { break; }
+        }
+    }
+    false
+}
+
 fn run() -> Check<bool> {
     let mut args = std::env::args_os().skip(1);
     let mut options = output::Options::default();
@@ -109,9 +141,8 @@ fn run() -> Check<bool> {
                     || pattern.contains('[') || pattern.contains(']') {
                     return Err("patterns must use literals, * and ? within limits");
                 }
-                // No path in an image is written like this, so such a pattern would never match.
-                if pattern.ends_with('/') || pattern.contains("//") || format!("/{}/", pattern).contains("/./") {
-                    return Err("a pattern names a file or folder, like .env, *.key or /app/.env");
+                if !possible(&pattern) {
+                    return Err("pattern cannot match an image path (try .env, *.key or /app/.env)");
                 }
                 options.patterns.push(pattern);
             }

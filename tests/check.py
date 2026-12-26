@@ -477,8 +477,23 @@ class ImageTests(unittest.TestCase):
         for pattern, count in [("/app/.env", 1), ("/.env", 0), (".env", 1), ("app/.env", 1), ("/app/*", 2), ("app", 1), ("/*", 3)]:
             with self.subTest(pattern=pattern):
                 self.assertEqual(report(source, "--fail-if-hidden", pattern, code=min(count, 1))["matches"], count)
-        for pattern in ("app/", "./app/.env", "/", "app//.env", "app/./.env"):
-            self.assertIn("pattern", run(source, "--fail-if-hidden", pattern, code=2))
+        for pattern in ("app/", "./app/.env", "/", "app//.env", "app/./.env",
+                        "..", "../app", "/app/build/../.env", "app/..", "*/../*",
+                        "app/.wh.*", ".wh.old/name", "a/" * 128 + "b",
+                        "a" * 256, "x*" + "a" * 256, "\u00e9" * 128,
+                        "d/" * 127 + "x?" + "a" * 255, "*.wh." + "a" * 251):
+            with self.subTest(pattern=pattern):
+                self.assertIn("pattern", run(source, "--fail-if-hidden", pattern, code=2))
+
+        # Dots within a name are ordinary. Either wildcard can match a slash.
+        long = "x" * 255
+        deep = "d/" * 127 + "end"
+        names = ["v..2", ".what", long, "d/" + long, deep]
+        layer = tar([(name, b"") for name in names])
+        source = image([layer, layer])
+        for pattern in ("v..2", ".wh?t", "d?" + long, "d*" + long, long + "*", deep):
+            with self.subTest(pattern=pattern):
+                run(source, "--fail-if-hidden", pattern, code=1)
 
     def test_variables(self):
         def config(c):

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.2 - unreleased
+
+- Refuse `--fail-if-hidden` patterns that contain a `..` step, name a
+  deletion marker or cannot fit an image path. These could give status 0
+  without checking the intended file. Use `/app/.env` in place of
+  `/app/build/../.env`. An impossible pattern now gives status 2.
+
 ## 0.2.1 - 2026-12-26
 
 - Add optional unproved archives for Apple silicon, Intel Macs, ARM64 Linux

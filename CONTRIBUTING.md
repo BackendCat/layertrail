@@ -56,5 +56,5 @@ makes of them. It creates images and containers named `layertrail-...` and remov
 
 Add a test that fails without your change. Keep the [promises](docs/guarantees.md), the
 [limits](checks.md) and the [changelog](CHANGELOG.md) in step with it.
-`tools/release.sh 0.2.1 "$LAYERTRAIL_BIN"` makes the archive of a release in
+`tools/release.sh 0.2.2 "$LAYERTRAIL_BIN"` makes the archive of a release in
 `.scratch/release` from a clean checkout.

@@ -7,6 +7,8 @@ pub const HARD: &str = "hardlink";
 pub const SYM: &str = "symlink";
 pub const DEVICE: &str = "device";
 pub const FIFO: &str = "fifo";
+pub const MAX_PARTS: usize = 128;
+pub const MAX_PART: usize = 255;
 const BLOCK: usize = 512;
 const MAX_MAP: usize = 65536;
 
@@ -237,7 +239,7 @@ pub fn canonical(raw: &str, dir: bool) -> Check<String> {
     for part in raw.split('/') {
         if part.is_empty() || part == "." { continue; }
         if part == ".." { return Err("parent component"); }
-        if parts.len() == 128 || part.len() > 255 { return Err("path limit"); }
+        if parts.len() == MAX_PARTS || part.len() > MAX_PART { return Err("path limit"); }
         parts.push(part);
     }
     if parts.is_empty() {

@@ -61,6 +61,12 @@ for one. Upper and lower case differ. Brackets are refused.
 A pattern that begins with `/` is compared with the whole path. Any other
 pattern is compared with the whole path and with the last part of it. Marks and
 hints play no part. A pattern that could never match, such as `app/`, is refused.
+Use the path as it appears in the image. For example, use `/app/.env`.
+A part equal to `.` or `..`, an empty part or a name beginning with `.wh.`
+gives status 2. Names beginning with `.wh.` are deletion markers.
+A pattern must fit a path of at most 128 parts of 255 bytes each.
+In 0.2.1 and earlier, `/app/build/../.env` could give 0 even when the
+image contained a hidden `/app/.env`.
 
 ## JSON
 

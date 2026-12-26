@@ -42,18 +42,18 @@ Start in an empty folder. The archive contains one static program. The last line
 
 <!-- script -->
 ```sh
-curl -fLO "https://github.com/BackendCat/layertrail/releases/download/v0.2.1/layertrail-0.2.1-linux-x86_64.tar.gz{,.sha256}" &&
-  sha256sum -c layertrail-0.2.1-linux-x86_64.tar.gz.sha256 &&
-  tar -xf layertrail-0.2.1-linux-x86_64.tar.gz &&
-  cd layertrail-0.2.1-linux-x86_64 &&
+curl -fLO "https://github.com/BackendCat/layertrail/releases/download/v0.2.2/layertrail-0.2.2-linux-x86_64.tar.gz{,.sha256}" &&
+  sha256sum -c layertrail-0.2.2-linux-x86_64.tar.gz.sha256 &&
+  tar -xf layertrail-0.2.2-linux-x86_64.tar.gz &&
+  cd layertrail-0.2.2-linux-x86_64 &&
   ./layertrail --example | ./layertrail
 ```
 
 The checksum detects a damaged download. To check the origin, use a current [GitHub CLI](https://cli.github.com) signed in to GitHub. Run this in the download folder before unpacking. Stop if verification fails.
 
 ```sh
-gh attestation verify layertrail-0.2.1-linux-x86_64.tar.gz --repo BackendCat/layertrail \
-  --source-ref refs/tags/v0.2.1 \
+gh attestation verify layertrail-0.2.2-linux-x86_64.tar.gz --repo BackendCat/layertrail \
+  --source-ref refs/tags/v0.2.2 \
   --signer-workflow BackendCat/layertrail/.github/workflows/release.yml
 ```
 
@@ -61,7 +61,7 @@ For an optional download, set `file` to its archive name as in the [Mac and Linu
 
 ```sh
 gh attestation verify "$file" --repo BackendCat/layertrail \
-  --source-ref refs/tags/v0.2.1 \
+  --source-ref refs/tags/v0.2.2 \
   --signer-workflow BackendCat/layertrail/.github/workflows/unproved.yml
 ```
 
@@ -89,7 +89,7 @@ If that folder is in memory, the copy takes memory. A saved file or OCI folder n
 This job checks a local image before it goes to a registry. It fails if a layer hides a file or folder named `.env`.
 Anyone who can see the run can read paths in the job summary. Long reports are truncated there.
 The Action runs layertrail 0.1.0. It lacks the byte count and the newer limit on how much a small image can expand. Use the CLI for images from others.
-Use paths as they appear in `--list`, such as `/app/.env`. Both this Action and the 0.2.1 CLI can silently miss a path containing a `..` step.
+Use paths as they appear in `--list`, such as `/app/.env`. This Action can silently miss a path containing a `..` step. The 0.2.2 CLI refuses it with status 2.
 
 ```yaml
 name: layertrail
