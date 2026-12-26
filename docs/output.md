@@ -37,10 +37,13 @@ path, size, layer, step and SHA-256.
 
 ## Variables
 
-The image configuration stores `ENV` values. Build arguments can appear in its history. The report names such a variable if its name
-contains a word such as `TOKEN`, `PASSWORD` or `API_KEY`, and if it has a value.
-This never changes the exit status. `--history` names all variables and steps.
-`docker history --no-trunc IMAGE` shows recorded values.
+Build arguments can appear in image history. `docker history --no-trunc IMAGE`
+shows recorded values. `--history` lists final `ENV` names and build steps with
+the first name in each `ARG` and up to 256 names per recognized `RUN` prefix.
+
+Hints flag nonempty values by name, for example `PASSWORD` or `API_KEY`.
+`TOKEN` must be a whole word, as in `NPM_TOKEN`. Underscores separate words.
+Hints skip names ending in `_FILE` or containing `ALLOW_EMPTY`. They never change the exit status.
 
 ## Patterns
 
@@ -97,5 +100,5 @@ or 1. After a failed write there can be a part of it.
   treat the report as confidential.
 - `look_here` marks telling names even on visible files. The default report
   marks only hidden files. `secret_detection` is always false.
-- `--history` adds `env` and `history` with the names of variables. A name that
-  isn't a plain identifier becomes `?`.
+- `--history` adds `env` and `history`. Names over 128 bytes or outside the
+  form `[A-Za-z_][A-Za-z0-9_]*` become `?`.
