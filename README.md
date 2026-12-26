@@ -34,14 +34,14 @@ One static file for x86-64 Linux. The last line is the example above:
 
 <!-- script -->
 ```sh
-curl -fLO "https://github.com/BackendCat/layertrail/releases/download/v0.2.0/layertrail-0.2.0-linux-x86_64.tar.gz{,.sha256}" &&
-  sha256sum -c layertrail-0.2.0-linux-x86_64.tar.gz.sha256 &&
-  tar -xf layertrail-0.2.0-linux-x86_64.tar.gz &&
-  cd layertrail-0.2.0-linux-x86_64 &&
+curl -fLO "https://github.com/BackendCat/layertrail/releases/download/v0.2.1/layertrail-0.2.1-linux-x86_64.tar.gz{,.sha256}" &&
+  sha256sum -c layertrail-0.2.1-linux-x86_64.tar.gz.sha256 &&
+  tar -xf layertrail-0.2.1-linux-x86_64.tar.gz &&
+  cd layertrail-0.2.1-linux-x86_64 &&
   ./layertrail --example | ./layertrail
 ```
 
-The `.sha256` shows only that the archive arrived whole. With [gh](https://cli.github.com), `gh attestation verify layertrail-0.2.0-linux-x86_64.tar.gz --repo BackendCat/layertrail` shows that GitHub built it from this repository.
+The `.sha256` shows only that the archive arrived whole. With [gh](https://cli.github.com), `gh attestation verify layertrail-0.2.1-linux-x86_64.tar.gz --repo BackendCat/layertrail` shows that GitHub built it from this repository.
 
 Move `layertrail` into a folder on your `PATH`. Choose one Linux image.
 In Bash, use `set -o pipefail` so an export error also fails the pipeline.
