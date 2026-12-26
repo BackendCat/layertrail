@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1 - 2026-12-26
+
+- Add optional unproved archives for Apple silicon, Intel Macs, ARM64 Linux
+  and older x86-64 Linux processors. See [installation](docs/portable.md).
+- The proved x86-64 Linux archive ships independently.
+
 ## 0.2.0 - 2026-12-26
 
 The default report has one more line: how many bytes of file data no name leads to any more, and the largest such file. A hard

@@ -3,7 +3,7 @@
 A file that a later build step deletes stays in the image. Whoever can pull the image can still read it. layertrail reads a saved image and names each such file, the step that added it and the step that hid it.
 
 [![proved build](https://github.com/BackendCat/layertrail/actions/workflows/proved.yml/badge.svg)](https://github.com/BackendCat/layertrail/actions/workflows/proved.yml)
-[![platform: x86-64 Linux](https://img.shields.io/badge/platform-x86--64%20Linux-e9a93c)](#install)
+[![Linux and macOS](https://img.shields.io/badge/platform-Linux%20%7C%20macOS-e9a93c)](#install)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 ## Example
@@ -29,6 +29,12 @@ hidden file data: 33 bytes before compression, largest "app/config.json" (23 byt
 If a real secret turns up, replace it at the place that issued it. A new image doesn't take back the copies of the old one. Then keep the secret out of the build: use `RUN --mount=type=secret`, list the file in `.dockerignore`, or copy only the finished files out of an earlier stage. A file that one `RUN` both writes and deletes never reaches a layer.
 
 ## Install
+
+The proved build is for x86-64 Linux with AVX2.
+[Mac, ARM Linux and older PCs](docs/portable.md) have optional `-unproved` downloads.
+Unproved means this build lacks Rattle's compiler proof.
+
+### Proved build
 
 One static file for x86-64 Linux. The last line is the example above:
 
