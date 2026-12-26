@@ -20,10 +20,10 @@ runs:
         [[ $(uname -sm) == 'Linux x86_64' ]] || fail 'Use an x86-64 Linux runner.'
         work=$(mktemp -d "$RUNNER_TEMP/layertrail.XXXXXXXX")
         trap 'rm -rf -- "$work"' EXIT
-        archive=layertrail-0.1.0-linux-x86_64.tar.gz
-        digest=3c2b89c60c6c8f472e19dce5c30d0115bd599f6fcc84f89b049a51d98eba76e3
+        archive=layertrail-0.2.2-linux-x86_64.tar.gz
+        digest=88366a91b6c29609bd88f7332e2c029fba97c79e1e4a6ec33f5434001d1231fc
         curl -qfsSL --proto '=https' --retry 2 --max-time 90 -o "$work/archive" \
-          "https://github.com/BackendCat/layertrail/releases/download/v0.1.0/$archive" || fail 'Release download failed.'
+          "https://github.com/BackendCat/layertrail/releases/download/v0.2.2/$archive" || fail 'Release download failed.'
         echo "$digest  archive" | (cd "$work" && sha256sum --check --status) || fail 'Wrong release SHA-256.'
         tar -xzf "$work/archive" -C "$work" --strip-components=1 || fail 'Cannot unpack the release.'
         [[ -n $IMAGE && -n $PATTERN ]] || fail 'Supply an image and a nonempty pattern.'
