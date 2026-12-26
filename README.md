@@ -10,8 +10,8 @@ A clean path report says nothing about file contents. Use a content scanner to c
 
 ## Example
 
-`COPY . /app` picked up `.env`. The next `RUN` removed it and replaced `config.json`.
-Try the [download](#install) on its [built-in image](cli/src/example.rs) without Docker.
+In the [example](cli/src/example.rs), `RUN` deletes the `.env` that `COPY` added and replaces `config.json`.
+[Install](#install) first. Run this in the unpacked folder without Docker.
 
 <!-- output of the next script -->
 ```text
@@ -25,7 +25,7 @@ hidden file data: 33 bytes before compression, largest "app/config.json" (23 byt
 Stop the push. The report alone exits 0. For a script, use `./layertrail --example | ./layertrail --fail-if-hidden .env` (exit 1). Exclude `.env` in `.dockerignore` and rebuild. Rotate any exposed credentials.
 Rebuilding cannot recall old copies.
 
-From the unpacked folder, save the same image with `./layertrail --example > image.tar`.
+Save it with `./layertrail --example > image.tar`.
 [Dive](https://github.com/wagoodman/dive) 0.13.1 lets you browse layers and measure waste.
 `dive --ci docker-archive://image.tar` fails two efficiency checks and lists both paths.
 
@@ -51,7 +51,7 @@ Unproved means this build lacks Rattle's compiler proof.
 
 ### Proved build
 
-Start in an empty folder. The archive contains one static program. The last line runs the example above. To verify the build before running it, stop after the checksum and use the command below.
+Start in an empty folder. This unpacks one static program and runs the example. To verify its origin first, stop after the checksum.
 
 <!-- script -->
 ```sh
