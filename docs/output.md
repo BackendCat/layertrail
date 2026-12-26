@@ -29,9 +29,8 @@ Identical versions count separately. Sparse holes count too. A kB is 1000 bytes.
 
 The `hidden file versions` line counts regular files, hard links and symlinks.
 Repeats, unscanned files, history and matches can follow.
-`not scanned` counts files that
-lie in the archive but don't belong to the image. `docker save` always writes
-some, with data for old Docker versions.
+`not scanned` counts archive files outside the selected image. They may hold
+compatibility data for older Docker versions, other platforms or attestations.
 
 `--list` prints one row for each entry, hidden or visible: number, state, type,
 path, size, layer, step and SHA-256.
