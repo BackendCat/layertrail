@@ -6,9 +6,10 @@ module(
 bazel_dep(name = "rattle")
 local_path_override(module_name = "rattle", path = ".cache/upstream/rattle")
 
-bazel_dep(name = "passhash")
-git_override(
-    module_name = "passhash",
+# Only the command needs these sources. Library users need no extra root overrides.
+# The portable builder reads an indented name as the module name.
+git_repository = use_repo_rule("@bazel_tools//tools/build_defs/repo:git.bzl", "git_repository")
+git_repository(name = "passhash",
     remote = "https://github.com/BackendCat/passhash.git",
-    tag = "v0.3.0",
+    commit = "6b1ea952a0d8c188460449b521560f891eab5dfa",  # v0.3.0
 )
