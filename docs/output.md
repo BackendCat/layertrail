@@ -97,7 +97,7 @@ or 1. After a failed write there can be a part of it.
 - `size` and `sha256` describe the contents, holes included. For a symlink they
   describe its target. A digest can confirm a guess about a short secret, so
   treat the report as confidential.
-- `look_here` is the hint of the default report. `secret_detection` is always
-  false, since the program doesn't read what the files mean.
+- `look_here` marks telling names even on visible files. The default report
+  marks only hidden files. `secret_detection` is always false.
 - `--history` adds `env` and `history` with the names of variables. A name that
   isn't a plain identifier becomes `?`.
