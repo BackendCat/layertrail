@@ -78,13 +78,14 @@ gh attestation verify "$file" --repo BackendCat/layertrail \
   --signer-workflow BackendCat/layertrail/.github/workflows/unproved.yml
 ```
 
-Move `layertrail` into a folder on your `PATH`. Replace `IMAGE` with the name and tag of one local Linux image. Use a fresh filename for `image.tar`.
-In Bash, use `set -o pipefail` so an export error also fails the pipeline.
+Put `layertrail` on your `PATH`. For local Linux images, replace `IMAGE` with `name:tag`. Use a fresh `image.tar`.
+In Bash, `set -o pipefail` catches export errors.
 
 - For Docker, use `docker save IMAGE | layertrail`. In a mixed archive, only the image selected by `manifest.json` is scanned.
   Scan each platform separately, for example `docker save --platform=linux/arm64 IMAGE | layertrail`.
 - For Podman, use `podman save IMAGE | layertrail` or `podman save --format oci-archive IMAGE | layertrail`.
-- For a registry without Docker, use [Skopeo](https://github.com/containers/skopeo). Run `skopeo copy docker://REGISTRY/IMAGE:TAG oci-archive:image.tar && layertrail image.tar` on Linux.
+- For [Skopeo](https://github.com/containers/skopeo) on Linux, replace `REF` with the registry, lowercase repository and tag, as in `registry.example.org/team/app:1.0`.
+  Run `skopeo copy docker://REF oci-archive:image.tar && layertrail image.tar`.
 - For an OCI directory, run `layertrail ./layout` on the folder containing `oci-layout` and `index.json`. The proved build needs `/proc` for this.
 - For Buildx, use `docker buildx build --output type=oci,dest=image.tar . && layertrail image.tar` with an OCI exporter. With `--load`, use Docker above.
 
