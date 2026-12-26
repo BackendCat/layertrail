@@ -1,4 +1,4 @@
-"""Rebuild twenty-one independent mutations in a temporary workspace."""
+"""Rebuild twenty-six independent mutations in a temporary workspace."""
 import os
 import shlex
 import shutil
@@ -46,6 +46,16 @@ CHANGES = [
      "check.ImageTests.test_hidden_bytes"),
     ("change first tie", "cli/src/output.rs", "row.size > prior.size", "row.size >= prior.size",
      "check.ImageTests.test_hidden_bytes"),
+    ("allow any growth", "cli/src/main.rs", "ROOM + GROWTH * distinct(&image, &mut store)?", "(ROOM + GROWTH * distinct(&image, &mut store)?) << 20",
+     "hostile.Hostile.test_growth"),
+    ("count a repeated layer each time", "cli/src/main.rs", "if seen.insert(&layer.path) {", "if seen.insert(&layer.path) || true {",
+     "hostile.Hostile.test_growth"),
+    ("forget what was unpacked before", "cli/src/main.rs", "        left -= size;\n", "",
+     "hostile.Hostile.test_growth"),
+    ("let only stored bytes unpack", "cli/src/main.rs", "ROOM: usize = 512 * MIB", "ROOM: usize = 64 * MIB",
+     "hostile.Hostile.test_growth"),
+    ("leave out the stored size", "cli/src/main.rs", "ROOM + GROWTH *", "ROOM + 0 *",
+     "hostile.Hostile.test_growth"),
 ]
 
 

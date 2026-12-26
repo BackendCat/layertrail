@@ -81,6 +81,7 @@ An input beyond a limit is refused with status 2.
 | Archive, or one stored layer in a folder | 16 GiB |
 | One unpacked layer | 16 GiB |
 | All stored layers, all unpacked layers | 32 GiB each |
+| All unpacked layers, compared with the stored ones | 512 MiB and 1032 times their size, a repeated layer counted once |
 | Layers | 512 |
 | Files in the archive | 8192 |
 | Headers of all layers, extensions included | 2 million |

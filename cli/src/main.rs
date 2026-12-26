@@ -17,12 +17,26 @@ const VERSION: &str = "0.2.0";
 const MIB: usize = 1048576;
 const INPUT: usize = 16384 * MIB;
 const DECODED: usize = 16384 * MIB;
+// All layers may unpack to ROOM and GROWTH times what is stored. DEFLATE can't grow
+// more, so this stops Zstandard of zeros and one small layer that is named many times.
+const ROOM: usize = 512 * MIB;
+const GROWTH: usize = 1032;
 
 struct Inventory {
     image: image::Image,
     rows: Vec<tree::Row>,
     lengths: Vec<usize>,
     outside: Option<(usize, usize)>,
+}
+
+// Stored bytes of the layers, a repeated one counted once.
+fn distinct(image: &image::Image, store: &mut store::Store) -> Check<usize> {
+    let mut seen = std::collections::BTreeSet::new();
+    let mut bytes = 0;
+    for layer in &image.layers {
+        if seen.insert(&layer.path) { bytes += store.source(&layer.path, INPUT)?.len(); }
+    }
+    Ok(bytes)
 }
 
 fn scan(path: &str) -> Check<Inventory> {
@@ -33,7 +47,7 @@ fn scan(path: &str) -> Check<Inventory> {
     let mut lengths = Vec::new();
     let terminal = io::stderr().is_terminal();
     let mut last = Instant::now();
-    let mut left = 32768 * MIB;
+    let mut left = (32768 * MIB).min(ROOM + GROWTH * distinct(&image, &mut store)?);
     let mut stored = 32768 * MIB;
     for (i, layer) in image.layers.iter().enumerate() {
         let raw = store.source(&layer.path, INPUT.min(stored))?;

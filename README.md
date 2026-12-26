@@ -111,16 +111,18 @@ Rattle is a language whose compiler checks proofs about the code. It is a resear
 
 ## Limits
 
-- On one Linux builder a test image with 60 layers and 10 GB of mostly zero bytes took 42 seconds and 5 MiB of memory with gzip, 44 seconds and 6 MiB with zstd. Here 10 GB is the file data after unpacking.
+- On one Linux builder a test image with 60 layers and 10 GB of mostly zero bytes took 42 seconds and 5 MiB of memory with gzip. Here 10 GB is the file data after unpacking.
 - With 60 layers of hard-to-compress data the archive itself reached 10 GB. It took 51 seconds with gzip or 42 seconds with zstd, both under 5 MiB.
 - It looks at hidden files only. A secret in a file that is still visible isn't reported.
 - `look here` goes by names. A file with an ordinary name gets none, and a harmless file can get one.
 - Labels, commands and the attestations of BuildKit aren't searched. An attestation with `mode=max` contains build arguments.
 - One Linux image at a time. Several images in one archive, eStargz and encrypted layers, and layers that the archive only links to are refused.
-- 16 GiB for the archive and for each unpacked layer. [All limits](checks.md).
+- 16 GiB for the archive and for each unpacked layer. Zstandard layers that hold little but gigabytes of zeros are refused too. [All limits](checks.md).
 
 ## More
 
 [Rules for paths and links](definition.md), [building and testing](CONTRIBUTING.md), [reporting a security problem](SECURITY.md), [changes](CHANGELOG.md).
 
 [MIT](LICENSE), with [notices of others](THIRD-PARTY.md).
+
+AI agents (Claude and Codex) wrote the code, the proofs and the texts. [docs/guarantees.md](docs/guarantees.md) says what is proved, what is tested and what is trusted.

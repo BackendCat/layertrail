@@ -32,7 +32,7 @@ done
 python3 -B tests/faults.py
 ```
 
-`faults.py` plants twenty-one faults, one after the other, in a copy of the source. The
+`faults.py` plants twenty-six faults, one after the other, in a copy of the source. The
 first six have to be refused by a proof, the others found by a test that
 it names. If you move code that it changes, adapt the list.
 

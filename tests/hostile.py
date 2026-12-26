@@ -81,6 +81,31 @@ class Hostile(unittest.TestCase):
             else:
                 self.assertIn("inline descriptor", run(revised, code=2))
 
+    def test_growth(self):
+        """Few stored bytes may not keep the program busy for minutes."""
+        def zeros(mib):
+            head = tarfile.TarInfo("zeros")
+            head.size = mib << 20
+            return head.tobuf() + bytes(head.size + 1024)
+
+        def frame(mib):
+            """Zstandard of zeros: 4 bytes for each 128 KiB."""
+            head = tarfile.TarInfo("zeros")
+            head.size = mib << 20
+            head = head.tobuf()
+            packed = b"\x28\xb5\x2f\xfd\x00\x58" + (len(head) << 3).to_bytes(3, "little") + head
+            packed += (((131072 << 3) | 2).to_bytes(3, "little") + b"\0") * (8 * mib)
+            return packed + ((1024 << 3) | 3).to_bytes(3, "little") + b"\0"
+
+        # One layer of Zstandard, and one of gzip that is named many times.
+        self.assertIn("expanded image limit", run(image([b"x"], oci=True, compressed=lambda _: frame(700)), code=2))
+        block = zeros(60)
+        self.assertIn("expanded image limit", run(image([block] * 11, oci=True, compressed=True), code=2))
+        self.assertIn(b"in 8 layers", run(image([block] * 8, oci=True, compressed=True)))
+        # What is stored in full may be larger than that.
+        block = zeros(300)
+        self.assertIn(b"in 2 layers", run(image([block] * 2, oci=True)))
+
     def test_controls_and_privacy(self):
         def config(c):
             c["config"]["Env"] = ["COLOR=privatevalue", "bad name=privatevalue"]
