@@ -88,8 +88,8 @@ If that folder is in memory, the copy takes memory. A saved file or OCI folder n
 
 This job checks a local image before it goes to a registry. It fails if a layer hides a file or folder named `.env`.
 Anyone who can see the run can read paths in the job summary. Long reports are truncated there.
-The Action runs layertrail 0.1.0. It lacks the byte count and the newer limit on how much a small image can expand. Use the CLI for images from others.
-Use paths as they appear in `--list`, such as `/app/.env`. This Action can silently miss a path containing a `..` step. The 0.2.2 CLI refuses it with status 2.
+The Action runs layertrail 0.2.2. Use a path such as `/app/.env`. A `..` step gives status 2.
+If your workflow still uses the 0.1.0 Action, update the revision after `@`. That version can silently miss such a path and lacks the limit on how much a small image can expand.
 
 ```yaml
 name: layertrail
@@ -104,7 +104,7 @@ jobs:
         with:
           persist-credentials: false
       - run: docker build -t local:check .
-      - uses: BackendCat/layertrail@843467f0fea2ea6187d6cb992f5595b7590a2400
+      - uses: BackendCat/layertrail@5e5e5b756d20056d59c9bb657b5e04c822ec4c0c
         with:
           image: local:check
 ```
