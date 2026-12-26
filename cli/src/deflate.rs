@@ -138,7 +138,18 @@ impl Tables {
             1 + ((2 + d % 2) << k) + bits.take(raw, k)?
         };
         let start = buf.len().checked_sub(distance).ok_or("DEFLATE distance")?;
-        for j in 0..n { buf.push(buf[start + j]); }
+        // The copy can overlap its source. Each pass doubles the available
+        // prefix. A run of one byte needs no intermediate copies.
+        if distance == 1 {
+            buf.resize(buf.len() + n, buf[start]);
+        } else {
+            let mut left = n;
+            while left != 0 {
+                let take = left.min(buf.len() - start);
+                buf.extend_from_within(start..start + take);
+                left -= take;
+            }
+        }
         Ok(false)
     }
 }
@@ -154,21 +165,35 @@ pub struct Gzip {
     members: usize,
     active: bool,
     buf: Vec<u8>,
-    table: [u32; 256],
+    table: Box<[[u32; 256]; 8]>,
     crc: u32,
     size: usize,
+}
+
+// Table k holds the contribution of a byte followed by k zero bytes.
+// Use the ordinary one-byte update for headers and the final 0..7 bytes.
+fn crc_tables() -> Box<[[u32; 256]; 8]> {
+    let mut table = Box::new([[0u32; 256]; 8]);
+    table[0] = crate::compression::table();
+    for k in 1..8 {
+        for b in 0..256 {
+            let v = table[k - 1][b];
+            table[k][b] = (v >> 8) ^ table[0][v as u8 as usize];
+        }
+    }
+    table
 }
 
 impl Gzip {
     pub fn new() -> Check<Self> {
         Ok(Self { bits: Bits::default(), fixed: Tables::fixed()?, block: Block::Header,
             last: false, members: 0, active: false, buf: Vec::new(),
-            table: crate::compression::table(), crc: !0, size: 0 })
+            table: crc_tables(), crc: !0, size: 0 })
     }
 
     fn header_byte(&mut self, raw: &mut Packed) -> Check<u8> {
         let b = raw.byte()?;
-        self.crc = (self.crc >> 8) ^ self.table[(self.crc as u8 ^ b) as usize];
+        self.crc = (self.crc >> 8) ^ self.table[0][(self.crc as u8 ^ b) as usize];
         Ok(b)
     }
 
@@ -238,8 +263,18 @@ impl Gzip {
             }
             out.extend_from_slice(&self.buf[start..]);
             self.size += out.len();
-            for &b in out.iter() {
-                self.crc = (self.crc >> 8) ^ self.table[(self.crc as u8 ^ b) as usize];
+            let t = &self.table;
+            let mut groups = out.chunks_exact(8);
+            for g in &mut groups {
+                let a = self.crc ^ u32::from_le_bytes([g[0], g[1], g[2], g[3]]);
+                let b = a.to_le_bytes();
+                self.crc = t[7][b[0] as usize] ^ t[6][b[1] as usize]
+                    ^ t[5][b[2] as usize] ^ t[4][b[3] as usize]
+                    ^ t[3][g[4] as usize] ^ t[2][g[5] as usize]
+                    ^ t[1][g[6] as usize] ^ t[0][g[7] as usize];
+            }
+            for &b in groups.remainder() {
+                self.crc = (self.crc >> 8) ^ self.table[0][(self.crc as u8 ^ b) as usize];
             }
             if self.buf.len() > 32768 {
                 let cut = self.buf.len() - 32768;
