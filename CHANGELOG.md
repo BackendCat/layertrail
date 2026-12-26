@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 - 2026-12-26
+
+Checking an image now needs only passhash 0.3.0 for SHA-256. Building Layertrail no longer pulls in
+Attested, Treelog or Ratchet. The reports and exit statuses stay the same.
+
 ## 0.1.0
 
 First release, for x86-64 Linux.
