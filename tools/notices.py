@@ -41,7 +41,7 @@ def collect():
 if __name__ == "__main__":
     out = sys.stdout.buffer
     out.write((ROOT / "THIRD-PARTY.md").read_bytes())
-    out.write(b"\n===== BackendCat/attested v0.1.0 and BackendCat/passhash v0.2.0 =====\n\n")
+    out.write(b"\n===== BackendCat/passhash v0.3.0 =====\n\n")
     out.write((ROOT / "LICENSE").read_bytes())
     for notice in collect():
         name = notice.relative_to(ROOT).as_posix().removeprefix(".cache/")

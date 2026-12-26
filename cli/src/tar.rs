@@ -157,16 +157,16 @@ impl Tar {
     }
 
     fn payload(&mut self, mut left: usize, body: &mut layercheck::Body, hash: bool) -> Check<Option<String>> {
-        let mut parts = hashing::start();
+        let mut parts = sha256::start();
         while left > 0 {
             let bytes = self.input.available()?;
             let n = left.min(bytes.len());
             if n == 0 || !layercheck::feed(body, &bytes[..n]) { return Err("short tar payload"); }
-            if hash { parts = hashing::add(parts, &bytes[..n]).ok_or("file hash length")?; }
+            if hash { parts = sha256::add(parts, &bytes[..n]).ok_or("file hash length")?; }
             self.input.consume(n);
             left -= n;
         }
-        Ok(if hash { Some(crate::image::hex_digest(hashing::finish(&parts))) } else { None })
+        Ok(if hash { Some(crate::image::hex_digest(sha256::finish(&parts))) } else { None })
     }
 
     fn record(&mut self, at: usize, h: &[u8], kept: &[u8], body: layercheck::Body) -> Check<()> {

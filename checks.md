@@ -41,7 +41,7 @@ at the first layer that decides.
 
 ## Proved: hashes, and small gzip layers
 
-SHA-256 comes from [attested](https://github.com/BackendCat/attested) and is
+SHA-256 comes from [passhash](https://github.com/BackendCat/passhash) and is
 proved for the bytes that it is given. Gzip layers of up to 256 KiB that unpack to at
 most 4 MiB go through the DEFLATE decoder of Rattle, which is proved too.
 

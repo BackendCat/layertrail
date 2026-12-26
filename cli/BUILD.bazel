@@ -6,7 +6,7 @@ rattle_binary(
     whole_program = True,
     deps = [
         "//:layercheck",
-        "@attested//hashing",
+        "@passhash//hashing/sha256",
         "@rattle//examples/zlib/inflate",
         "@rattle//examples/zlib/common",
         "@rattle//library/std",

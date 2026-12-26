@@ -39,7 +39,7 @@ const ONE: &str = "expected one image, save a single image and platform";
 const DISAGREE: &str = "Docker and OCI manifests disagree";
 
 pub fn hash(bytes: &[u8]) -> String {
-    hex_digest(hashing::hash(bytes))
+    hex_digest(sha256::sha256(bytes))
 }
 
 pub fn hex_digest(digest: [u8; 32]) -> String {

@@ -8,7 +8,7 @@ pub struct Packed {
     buf: Vec<u8>,
     pos: usize,
     end: usize,
-    hash: Option<hashing::Parts>,
+    hash: Option<sha256::Parts>,
     inline: Option<Vec<u8>>,
 }
 
@@ -21,7 +21,7 @@ impl Packed {
             let n = self.source.read(&mut self.buf[self.end..])?;
             let part = &self.buf[self.end..self.end + n];
             if let Some(h) = self.hash.take() {
-                self.hash = Some(hashing::add(h, part).ok_or("stored hash length")?);
+                self.hash = Some(sha256::add(h, part).ok_or("stored hash length")?);
             }
             if let Some(data) = &mut self.inline { data.extend_from_slice(part); }
             self.end += n;
@@ -46,7 +46,7 @@ pub struct Reader {
     pos: usize,
     total: usize,
     limit: usize,
-    hash: Option<hashing::Parts>,
+    hash: Option<sha256::Parts>,
 }
 
 impl Reader {
@@ -59,13 +59,13 @@ impl Reader {
             hash: None, inline: inline.map(|_| Vec::with_capacity(size)) };
         let mut kind = "tar";
         if let Some(b) = blob {
-            if b.digest.is_some() { raw.hash = Some(hashing::start()); }
+            if b.digest.is_some() { raw.hash = Some(sha256::start()); }
             kind = compression::format(raw.fill()?);
             // The hash of the unpacked bytes is the same one.
             if kind == "tar" { raw.hash = None; }
         }
         let decoder = compression::Decoder::new(kind, size, &mut raw)?;
-        Ok(Self { raw, decoder, buf: Vec::new(), pos: 0, total: 0, limit, hash: blob.map(|_| hashing::start()) })
+        Ok(Self { raw, decoder, buf: Vec::new(), pos: 0, total: 0, limit, hash: blob.map(|_| sha256::start()) })
     }
 
     fn refill(&mut self) -> Check<()> {
@@ -75,7 +75,7 @@ impl Reader {
         self.total += self.buf.len();
         if self.total > self.limit { return Err("expanded image limit"); }
         if let Some(h) = self.hash.take() {
-            self.hash = Some(hashing::add(h, &self.buf).ok_or("decoded hash length")?);
+            self.hash = Some(sha256::add(h, &self.buf).ok_or("decoded hash length")?);
         }
         Ok(())
     }
@@ -102,10 +102,10 @@ impl Reader {
     pub fn position(&self) -> usize { self.total - (self.buf.len() - self.pos) }
 
     pub fn verify(&self, blob: &Blob, id: &str) -> Check<()> {
-        let decoded = image::hex_digest(hashing::finish(self.hash.as_ref().ok_or("missing hash")?));
+        let decoded = image::hex_digest(sha256::finish(self.hash.as_ref().ok_or("missing hash")?));
         if let Some(expected) = &blob.digest {
             let actual = match &self.raw.hash {
-                Some(h) => image::hex_digest(hashing::finish(h)),
+                Some(h) => image::hex_digest(sha256::finish(h)),
                 None => decoded.clone(),
             };
             if actual != *expected { return Err("descriptor digest mismatch"); }
