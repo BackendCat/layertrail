@@ -2,7 +2,7 @@
 
 ## The default report
 
-Each hidden file has a line like this:
+The report can name individual files.
 
 ```text
 deleted "app/.env" from layer 3 step 7 COPY by layer 4 step 8 RUN - look here
@@ -17,10 +17,9 @@ deleted "app/.env" from layer 3 step 7 COPY by layer 4 step 8 RUN - look here
 - Paths have no leading slash. Unusual characters are escaped as in JSON.
 - `look here` marks a telling name. `matches` marks a hit of `--fail-if-hidden`.
 
-Lines with a mark come first. The others follow by the layer that hid the file.
-If a layer hides more than three files under one folder, they share a line with
-their number. Files that a package manager rewrites with each installation share
-a line per layer. `--list` names every file.
+Marked files come first, one per line. The rest group by hiding layer and reason.
+Package manager files get a count even for one file. Other files group by the
+first two folders in the path. Four or more share a line. `--list` names every file.
 
 `hidden file data` adds up the regular files that no name leads to any more,
 and names the largest, the first one on a tie. It is missing if there are none.

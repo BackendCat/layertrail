@@ -96,7 +96,8 @@ If that folder is in memory, the copy takes memory. A saved file or OCI folder n
 
 - `look here` flags names such as `.env`, `id_ed25519` and `NPM_TOKEN`.
   File hints skip folders such as `docs`, `examples` and `tests`. Use `--fail-if-hidden .env` to check those too.
-- The report groups large sets of hidden files under one folder and files that package managers rewrite. Pattern matches have their own lines. `--list` names every file, `--json` gives [all details](docs/output.md).
+- Groups count hidden files by folder or package manager. Matches get separate lines.
+  `--list` names every file. `--json` gives [all details](docs/output.md).
 - `hidden file data` counts each regular file version once, before compression. A visible hard link keeps that version out of the sum. The number says little about how much registry space a rebuild would save. For a multi-stage build, check the image that you ship: files left in another stage aren't in it.
 - It never prints the contents of a file or the value of a variable. Paths can reveal names and JSON includes file hashes. Check who can read the log.
 
