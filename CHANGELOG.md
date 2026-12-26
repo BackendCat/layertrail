@@ -2,12 +2,13 @@
 
 ## 0.2.0 - 2026-12-26
 
-The default report gives the logical size of hidden file data and names
-the largest version. A visible hard link keeps the data out of that sum.
-JSON, list output, history and exit statuses keep their formats.
+The default report has one more line: how many bytes of file data no name leads to any more, and the largest such file. A hard
+link that is still visible keeps its data out of the sum. JSON, `--list`, `--history` and exit statuses are as before.
 
-For library users, the streaming reader replaces the unused whole-buffer
-functions `receipt`, `admit` and `extend`. These three were removed.
+If you use the library: `receipt`, `admit` and `extend`, which wanted the whole layer in memory, are gone. `stream`, `append_frame`,
+`trailer` and `seal` promise the same for a layer in parts.
+
+## 0.1.1 - 2026-12-26
 
 Checking an image now needs only passhash 0.3.0 for SHA-256. Building Layertrail no longer pulls in
 Attested, Treelog or Ratchet. The reports and exit statuses stay the same.

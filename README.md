@@ -66,6 +66,7 @@ A saved file or OCI folder needs no extra copy.
 
 After building and before pushing, stop if a layer hides a file named `.env`.
 The job summary names the paths. Anyone who can see the run can read them.
+This example pins the 0.1.0 Action. Use the 0.2.0 CLI for the byte count.
 
 ```yaml
 name: layertrail
