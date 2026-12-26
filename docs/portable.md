@@ -64,10 +64,10 @@ the inspection finished.
 ## Docker Desktop
 
 Start Docker Desktop. Replace IMAGE with a local, single-platform Linux
-image name and tag. Save it in a fresh folder with room for the image.
+image name and tag. Stay in the extracted folder. Allow room for a copy of the image.
 
 ```sh
-docker image save -o image.tar IMAGE && ./layertrail image.tar
+mkdir check && docker image save -o check/image.tar IMAGE && ./layertrail check/image.tar
 ```
 
 The [image export](https://docs.docker.com/reference/cli/docker/image/save/)
