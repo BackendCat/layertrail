@@ -5,6 +5,9 @@
 Checking an image now needs only passhash 0.3.0 for SHA-256. Building Layertrail no longer pulls in
 Attested, Treelog or Ratchet. The reports and exit statuses stay the same.
 
+The repository is a GitHub Action too: it fails a job if a layer hides a file such as `.env`. The
+[README](README.md#in-github-actions) has a workflow to copy.
+
 ## 0.1.0
 
 First release, for x86-64 Linux.
