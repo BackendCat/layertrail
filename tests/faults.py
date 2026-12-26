@@ -1,4 +1,4 @@
-"""Rebuild twenty-seven independent mutations in a temporary workspace."""
+"""Rebuild twenty-eight independent mutations in a temporary workspace."""
 import os
 import shlex
 import shutil
@@ -26,6 +26,8 @@ CHANGES = [
      "hostile.Hostile.test_controls_and_privacy"),
     ("hide a failed write", "cli/src/main.rs", "and_then(|_| out.flush())", "and_then(|_| Ok(()))",
      "hostile.Hostile.test_stdout_error"),
+    ("call a cut report whole", "cli/src/main.rs", 'Err("closed pipe") => 2', 'Err("closed pipe") => 0',
+     "hostile.Hostile.test_closed_reader"),
     ("miss a gzip checksum", "cli/src/deflate.rs", "as u32 != !self.crc", "as u32 != !self.crc && self.size == 0",
      "stream.Stream.test_gzip"),
     ("take the last of two images", "cli/src/image.rs", "if found.is_some() { return Err(ONE); }", "",

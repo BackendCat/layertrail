@@ -157,6 +157,14 @@ class Hostile(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn(b"stdout", result.stderr)
 
+    def test_closed_reader(self):
+        """head has read enough. That is no trouble to report, but the answer isn't complete."""
+        reader, writer = os.pipe()
+        os.close(reader)
+        result = subprocess.run([PROGRAM], input=image([]), stdout=writer, stderr=subprocess.PIPE, timeout=10)
+        os.close(writer)
+        self.assertEqual((result.returncode, result.stderr), (2, b""))
+
     def test_global(self):
         self.assertEqual(report(image([extended({"uid": "22", "mtime": "1.5"})]))
                          ["visible"][0]["path"], "entry")

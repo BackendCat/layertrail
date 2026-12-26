@@ -29,6 +29,7 @@ def run(block, *args, code=0):
     if code == 2:
         assert not call.stdout
         return call.stderr.decode()
+    assert not call.stderr, call.stderr[:400]  # Progress is for a terminal only.
     return call.stdout
 
 
