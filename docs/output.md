@@ -22,15 +22,14 @@ Package manager files get a count even for one file. Other files group by the
 first two folders in the path. Four or more share a line. A group can give a range
 of source layers. Use `--json` for the layers that added and hid each file.
 
-`hidden file data` adds up the regular files that no name leads to any more,
-and names the largest, the first one on a tie. It is missing if there are none.
-A hard link that is still visible keeps its file out of the sum. A file that was
-written twice counts twice, also with the same contents, and holes in sparse
-files count too. A kB is 1000 bytes, and `--json` has the exact sizes. The sum
-doesn't tell what a rebuild saves, since layers are compressed.
+`hidden file data` appears only for a positive total. It counts regular file
+versions with no visible name or hard link and names the largest (first on a tie).
+Identical versions count separately. Sparse holes count too. A kB is 1000 bytes.
+`--json` gives exact sizes. Compression affects what a rebuild saves.
 
-The number in the last line counts regular files, hard links and symlinks.
-Directories, devices and markers aren't counted. `not scanned` counts files that
+The `hidden file versions` line counts regular files, hard links and symlinks.
+Repeats, unscanned files, history and matches can follow.
+`not scanned` counts files that
 lie in the archive but don't belong to the image. `docker save` always writes
 some, with data for old Docker versions.
 
