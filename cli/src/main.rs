@@ -1,0 +1,129 @@
+mod compression;
+mod deflate;
+mod example;
+mod image;
+mod json;
+mod output;
+mod reader;
+mod store;
+mod tar;
+mod tree;
+
+use std::io::{self, Write};
+
+type Check<T> = Result<T, &'static str>;
+const VERSION: &str = "0.1.0";
+const MIB: usize = 1048576;
+const INPUT: usize = 16384 * MIB;
+const DECODED: usize = 16384 * MIB;
+
+struct Inventory {
+    image: image::Image,
+    rows: Vec<tree::Row>,
+    lengths: Vec<usize>,
+    outside: Option<(usize, usize)>,
+}
+
+fn scan(path: &str) -> Check<Inventory> {
+    let mut budget = tar::Budget { headers: 2000000, names: 256 * MIB, sparse: 64 * MIB };
+    let mut store = store::Store::input(path, &mut budget)?;
+    let image = image::select(&mut store)?;
+    let mut tree = tree::Tree::new();
+    let mut lengths = Vec::new();
+    let mut left = 32768 * MIB;
+    let mut stored = 32768 * MIB;
+    for (i, layer) in image.layers.iter().enumerate() {
+        let raw = store.source(&layer.path, INPUT.min(stored))?;
+        stored -= raw.len();
+        let reader = reader::Reader::new(raw, Some(layer), DECODED.min(left))?;
+        let size = tree.layer(reader, i + 1, &mut budget, layer, &image.ids[i])?;
+        left -= size;
+        lengths.push(size);
+    }
+    Ok(Inventory { image, rows: tree.finish()?, lengths, outside: store.outside()? })
+}
+
+const HELP: &str = "Usage: docker save IMAGE | layertrail [OPTION]...
+       layertrail [OPTION]... ARCHIVE | FOLDER
+
+Names the files that a later layer of a Linux image deleted or replaced.
+Reads what docker save and podman save write, and OCI archives or folders.
+
+  --fail-if-hidden GLOB  exit 1 if a hidden file or folder has this name (* and ?),
+                         or this path from the root if GLOB begins with /
+  --list                 name every file, hidden or visible
+  --json                 the same as JSON, schema 2
+  --history              add the build steps and the names of variables
+  --example              write a small made-up image to stdout
+  --version, --help
+
+Exit status: 0 the image was read, 1 a pattern matched, 2 no result.
+File contents and values of variables are never printed.";
+
+fn run() -> Check<bool> {
+    let mut args = std::env::args_os().skip(1);
+    let mut options = output::Options::default();
+    let mut path = None;
+    let mut demo = false;
+    let mut positional = false;
+    while let Some(arg) = args.next() {
+        let word = arg.into_string().map_err(|_| "argument encoding")?;
+        match if positional { "" } else { word.as_str() } {
+            "--version" | "-V" => {
+                writeln!(io::stdout(), "layertrail {}", VERSION).map_err(|_| "stdout")?;
+                return Ok(false);
+            }
+            "--help" | "-h" => {
+                writeln!(io::stdout(), "{}", HELP).map_err(|_| "stdout")?;
+                return Ok(false);
+            }
+            "--" => positional = true,
+            "--example" => demo = true,
+            "--json" => options.json = true,
+            "--list" => options.list = true,
+            "--history" => options.history = true,
+            "--fail-if-hidden" => {
+                let pattern = args.next().ok_or("missing pattern")?.into_string().map_err(|_| "pattern encoding")?;
+                if options.patterns.len() >= 32 || pattern.is_empty() || pattern.len() > 512
+                    || pattern.contains('[') || pattern.contains(']') {
+                    return Err("patterns must use literals, * and ? within limits");
+                }
+                // No path in an image is written like this, so such a pattern would never match.
+                if pattern.ends_with('/') || pattern.contains("//") || format!("/{}/", pattern).contains("/./") {
+                    return Err("a pattern names a file or folder, like .env, *.key or /app/.env");
+                }
+                options.patterns.push(pattern);
+            }
+            _ if !positional && word != "-" && word.starts_with('-') => return Err("unknown option, see --help"),
+            _ if path.is_some() => return Err("give one image"),
+            _ => path = Some(word),
+        }
+    }
+    if demo {
+        if path.is_some() || options.json || options.list || options.history || !options.patterns.is_empty() {
+            return Err("use --example alone");
+        }
+        let mut stdout = io::stdout();
+        stdout.write_all(&example::archive()).and_then(|_| stdout.flush()).map_err(|_| "stdout")?;
+        return Ok(false);
+    }
+    if options.json && options.list { return Err("choose --list or --json"); }
+    let inventory = scan(path.as_deref().unwrap_or("-"))?;
+    let matches = options.matches(&inventory.rows)?;
+    let stdout = io::stdout();
+    let mut out = io::BufWriter::new(stdout.lock());
+    options.render(&inventory, &matches, &mut out).and_then(|_| out.flush()).map_err(|_| "stdout")?;
+    Ok(!matches.is_empty())
+}
+
+fn main() {
+    let status = match run() {
+        Ok(false) => 0,
+        Ok(true) => 1,
+        Err(why) => {
+            let _ = writeln!(io::stderr(), "layertrail: refused: {}", why);
+            2
+        }
+    };
+    std::process::exit(status);
+}

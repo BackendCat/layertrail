@@ -1,0 +1,46 @@
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from Rattle.layercheck.specs use Covers, after
+from native.List use drop, length, length-drop, length-take_of_le, take, take-append-drop
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Path use ◌∙◌, sym, ◌≡◌
+
+-- The input must be exactly the concatenation of each header, its payload
+-- and its padding, then the end records. Bytes here include extensions.
+abbrev pub Pieces : List (ℕ × ℕ) → List ℕ → ℕ → Type 0
+Pieces [] input tail = (length input ≡ tail) × (1024 ≤ tail) × (tail % 512 ≡ 0)
+Pieces ((offset, size) ∷ more) input tail =
+  (header body pad rest : List ℕ) × (input ≡ header ++ (body ++ (pad ++ rest)))
+  × (length header ≡ 512) × (length body ≡ size)
+  × (length pad < 512) × ((size + length pad) % 512 ≡ 0)
+  × Pieces more rest tail
+
+pub cost : (entries : List (ℕ × ℕ)) (pos total tail : ℕ) →
+  Covers pos entries total tail → pos + 512 * length entries + tail ≤ total
+cost [] pos total tail (_, _, ends) = omega
+cost ((offset, size) ∷ more) pos total tail (_, later) =
+  omega (cost more (after pos size) total tail later)
+
+pub consume : (entries : List (ℕ × ℕ)) (pos total tail : ℕ) (input : List ℕ) →
+  pos + length input ≡ total → Covers pos entries total tail → Pieces entries input tail
+consume [] pos total tail input count (enough, whole, ends) = (omega, enough, whole)
+consume ((offset, size) ∷ more) pos total tail input count (here, later) =
+  let next = after pos size in
+  let fit = cost more next total tail later in
+  let pad = ((size + 511) / 512) * 512 - size in
+  let a = drop 512 input in
+  let b = drop size a in
+  let c = drop pad b in
+  let a_len = length-drop 512 input in
+  let b_len = length-drop size a in
+  let c_len = length-drop pad b in
+  let padding = length-take_of_le pad b (omega) in
+  (take 512 input, take size a, take pad b, c,
+   (sym (take-append-drop 512 input)
+    ∙ (λ i. take 512 input ++ sym (take-append-drop size a) i)
+    ∙ (λ i. take 512 input ++ (take size a ++ sym (take-append-drop pad b) i))),
+   length-take_of_le 512 input omega, length-take_of_le size a omega,
+   omega, omega, consume more next total tail c omega later)
+
+pub account : (entries : List (ℕ × ℕ)) (input : List ℕ) (tail : ℕ) →
+  Covers 0 entries (length input) tail → Pieces entries input tail
+account entries input tail = consume entries 0 (length input) tail input omega

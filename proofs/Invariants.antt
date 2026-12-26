@@ -1,0 +1,97 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+from Rattle.layercheck.crate.given use seal-given
+from Rattle.layercheck.crate.given use assigned-given, program-given
+from Rattle.layercheck.specs use Assigns, Backs
+from Rattle.layercheck.crate.given use pax_length-given
+from Rattle.layercheck.specs use Pax
+from Rattle.layercheck.crate.given use decimal-given, sparse_extent-given
+from Rattle.layercheck.specs use decimal as digits, Sparse
+
+from Rattle.layercheck.crate.given use admit-given, extend-given
+from Rattle.layercheck.specs use offsets, records
+from Rattle.layercheck.crate.given use receipt-given, zeros-given, magnitude-given
+from Rattle.layercheck.specs use Deliver, Delivered, Zeros, magnitude as value
+from Rattle.layercheck.crate.given use classify-given
+from Rattle.layercheck.specs use classify as answers
+from std.Bool use true
+from std.List use ◌++◌
+from std.Path use ◌≡◌
+from Prim.Native.Nat use ℕ, ◌≤◌
+from native.List use length
+from Rattle.layercheck.crate.given use covers-given
+from Rattle.layercheck.specs use Covers
+
+abbrev pub classify {𝓁} : classify-given {𝓁, _}
+classify = record {
+  loop-op = λ now. now.flags ++ answers now.free now.op-iterator ≡ answers true now.ops.now;
+}
+
+
+abbrev pub covers {𝓁} : covers-given {𝓁, _}
+covers = record {
+  loop-entry = λ now. Covers now.pos now.entry-iterator now.total now.tail → Covers 0 now.entries.now now.total now.tail;
+}
+
+
+abbrev pub zeros {𝓁} : zeros-given {𝓁, _}
+zeros = record {
+  loop-byte = λ now. Zeros now.byte-iterator → Zeros now.bytes.now;
+}
+
+abbrev pub magnitude {𝓁} : magnitude-given {𝓁, _}
+magnitude = record {
+  loop-digit = λ now. value now.binary now.n now.digit-iterator ≡ value now.binary 0 now.field.now;
+}
+
+abbrev pub receipt {𝓁} : receipt-given {𝓁, _}
+receipt = record {
+  loop-span = λ now. Deliver now.pax now.bytes.now now.span-iterator now.pending.now →
+    Delivered now.bytes.now now.spans.now now.sent.now;
+}
+
+abbrev pub admit {𝓁} : (g : _) → admit-given {𝓁, _} g
+admit g = record {
+  loop-row = λ now. now.sent ++ offsets now.row-iterator ≡ offsets now.rows;
+}
+
+abbrev pub extend {𝓁} : (g : _) → extend-given {𝓁, _} g
+extend g = record {
+  loop-item = λ now. now.out ++ records now.item-iterator ≡ now.args.prior ++ records now.args.rows;
+}
+
+abbrev pub decimal {𝓁} : decimal-given {𝓁, _}
+decimal = record {
+  loop-b = λ now. (now.count ≤ 12) × ((n k : ℕ) →
+    digits now.stop now.b-iterator now.n now.count n k → digits now.stop now.input.now 0 0 n k);
+}
+
+abbrev pub sparse_extent {𝓁} : sparse_extent-given {𝓁, _}
+sparse_extent = record {
+  pages = λ now. Sparse now.more now.field.now now.rest.now →
+    Sparse now.start now.field.now now.body.now;
+}
+
+abbrev pub pax_length {𝓁} : pax_length-given {𝓁, _}
+pax_length = record {
+  fields = λ now. (out : ℕ) → Pax now.rest.now now.old out → Pax now.body.now 0 out;
+}
+
+abbrev pub program {𝓁} : program-given {𝓁, _}
+program = record {
+  loop-entry = λ now. (now.ops ++ offsets now.entry-iterator ≡ offsets now.plan.now)
+    × (Backs now.slots.now (length now.ops) now.entry-iterator → Backs now.slots.now 0 now.plan.now);
+}
+
+abbrev pub assigned {𝓁} : assigned-given {𝓁, _}
+assigned = record {
+  loop-slot = λ now. (now.id ≤ 4294967296)
+    × (Assigns now.plan.now now.flags.now now.id now.slot-iterator → Assigns now.plan.now now.flags.now 0 now.slots.now);
+}
+
+
+abbrev pub seal {𝓁} : (g : _) → seal-given {𝓁, _} g
+seal g = record {
+  loop-row = λ now. now.sent ++ offsets now.row-iterator ≡ offsets now.rows;
+  loop-item = λ now. now.out ++ records now.item-iterator ≡ now.args.prior ++ records now.args.rows;
+}

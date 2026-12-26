@@ -1,0 +1,9 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+# The proved build: every index, borrow and allocation is proved memory safe, and `src/huf4.rt`, the Huffman fast loop,
+# is plain Rattle with contracts (its invariant is in proofs/Invariants.antt): proved never to abort and to end.
+rattle_library(
+    name = "zstd_decoder",
+    visibility = ["//visibility:public"],
+    deps = ["@rattle//library/std"],
+)

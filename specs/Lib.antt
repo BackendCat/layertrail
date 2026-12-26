@@ -1,0 +1,173 @@
+from Prim.Native.Nat use suc, zero, ◌<◌
+from native.List use get_elem?, take, drop
+from Prim.Native.Nat use ◌-◌
+from std.Option use some
+from std.List use ◌++◌
+from Prim.Native.Nat use ◌+◌, ◌*◌, ◌/◌, ◌≤◌, ◌%◌
+from RattleGenerated.Prelude use ⊤, Bool, List, [], cond, eqb, false, length, true, ℕ, ◌&&◌, ◌||◌, ◌∷◌, ◌≡◌
+from std.Bool use not
+
+-- A path runs from the top down. Zero starts a path. One defines it,
+-- two erases it. Other codes are inert, including control rows.
+abbrev pub mark : Bool → ℕ → ℕ
+mark free op = cond (free && eqb op 1) 1 0
+
+abbrev pub next : Bool → ℕ → Bool
+next free op = eqb op 0 || (free && not (eqb op 1) && not (eqb op 2))
+
+abbrev pub classify : Bool → List ℕ → List ℕ
+classify free [] = []
+classify free (op ∷ rest) = mark free op ∷ classify (next free op) rest
+
+-- For a fixed name, inspect a layer for a definition, a whiteout at
+-- or above it, an opaque parent and a non-directory parent.
+pub data Change : Type 0 where
+  put erase keep : Change
+
+abbrev pub action : Bool → Bool → Bool → Bool → Change
+action true _ _ _ = put
+action false true _ _ = erase
+action false false true _ = erase
+action false false false true = erase
+action false false false false = keep
+
+abbrev pub encode : List Change → List ℕ
+encode [] = []
+encode (put ∷ xs) = 1 ∷ encode xs
+encode (erase ∷ xs) = 2 ∷ encode xs
+encode (keep ∷ xs) = 3 ∷ encode xs
+
+-- Evaluate the lower image before applying the new change.
+-- A live binding names the defining occurrence by its depth from the base.
+abbrev pub image : List Change → ℕ
+image [] = 0
+image (put ∷ xs) = length (put ∷ xs)
+image (erase ∷ xs) = 0
+image (keep ∷ xs) = image xs
+
+abbrev pub inventory : ℕ → List Change → List ℕ
+inventory winner [] = []
+inventory winner (x ∷ xs) =
+  cond (eqb winner (length (x ∷ xs))) 1 0 ∷ inventory winner xs
+
+
+abbrev pub after : ℕ → ℕ → ℕ
+after pos size = pos + 512 + ((size + 511) / 512) * 512
+
+abbrev pub Covers : ℕ → List (ℕ × ℕ) → ℕ → ℕ → Type 0
+Covers pos [] total tail = (1024 ≤ tail) × (tail % 512 ≡ 0) × (pos + tail ≡ total)
+Covers pos ((offset, size) ∷ rest) total tail =
+  (offset ≡ pos) × Covers (after pos size) rest total tail
+
+abbrev pub Zeros : List ℕ → Type 0
+Zeros [] = ⊤
+Zeros (x ∷ xs) = (x ≡ 0) × Zeros xs
+
+abbrev pub extension : ℕ → Bool
+extension tag = eqb tag 120 || eqb tag 103 || eqb tag 76 || eqb tag 75
+
+-- Read the magnitude independently of the tar parser. That parser also
+-- rejects misplaced separators. GNU base-256 has a positive marker byte.
+abbrev pub magnitude : Bool → ℕ → List ℕ → ℕ
+magnitude binary n [] = n
+magnitude true n (x ∷ xs) = magnitude true (n * 256 + x) xs
+magnitude false n (x ∷ xs) =
+  magnitude false (cond (eqb x 0 || eqb x 32) n (n * 8 + (x - 48))) xs
+
+abbrev pub declared : List ℕ → ℕ
+declared [] = 0
+declared (x ∷ xs) = cond (eqb x 128) (magnitude true 0 xs) (magnitude false 0 (x ∷ xs))
+
+abbrev pub offsets {ℓ} : {A : Type ℓ} → List (ℕ × A) → List ℕ
+offsets [] = []
+offsets ((at, _) ∷ rest) = at ∷ offsets rest
+
+abbrev pub records {ℓ} : {A : Type ℓ} → List (ℕ × A) → List A
+records [] = []
+records ((_, row) ∷ rest) = row ∷ records rest
+
+-- Read decimal digits up to the separator. The count excludes the separator.
+abbrev pub decimal : ℕ → List ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+decimal stop [] n i value count = zero ≡ 1
+decimal stop (b ∷ bs) n i value count =
+  cond (eqb b stop) ((n ≡ value) × (i ≡ count))
+    ((48 ≤ b) × (b ≤ 57) × decimal stop bs (n * 10 + (b - 48)) (i + 1) value count)
+
+-- An old GNU sparse map page is 512 bytes. Its byte 504 says
+-- whether another page follows. The file data starts after the last page.
+abbrev pub maps : ℕ → ℕ → List ℕ → Type 0
+maps zero more body = more ≡ 0
+maps (suc n) more body = (more ≡ 1) × (512 ≤ length body)
+  × (flag : ℕ) × (get_elem? body 504 ≡ some flag) × maps n flag (drop 512 body)
+
+abbrev pub Sparse : ℕ → List ℕ → List ℕ → Type 0
+Sparse more field body = (n : ℕ) × maps n more body
+  × (length body ≡ 512 * n + declared field)
+
+-- Zero means absent. Encode a present size n by n + 1, including empty files.
+abbrev pub size_key : List ℕ → Bool
+size_key (a ∷ b ∷ c ∷ d ∷ e ∷ _) =
+  eqb a 115 && eqb b 105 && eqb c 122 && eqb d 101 && eqb e 61
+size_key _ = false
+
+abbrev pub Override : List ℕ → ℕ → ℕ → Type 0
+Override pair old new =
+  cond (size_key pair)
+    ((old ≡ 0) × (n : ℕ) × decimal 10 (drop 5 pair) 0 0 n (length pair - 6) × (new ≡ n + 1))
+    (new ≡ old)
+
+abbrev pub Fields : ℕ → List ℕ → ℕ → ℕ → Type 0
+Fields zero raw old out = (raw ≡ []) × (out ≡ old)
+Fields (suc n) raw old out =
+  (size prefix next : ℕ) × decimal 32 raw 0 0 size prefix
+  × (prefix + 4 ≤ size) × (size ≤ length raw)
+  × Override (drop (prefix + 1) (take size raw)) old next
+  × Fields n (drop size raw) next out
+
+abbrev pub Pax : List ℕ → ℕ → ℕ → Type 0
+Pax raw old out = (count : ℕ) × Fields count raw old out
+
+abbrev pub Measure : ℕ → ℕ → ℕ → List ℕ → List ℕ → ℕ → Type 0
+Measure tag more pax field body next =
+  cond (eqb tag 83) (Sparse more field body)
+    (cond (extension tag || eqb pax 0) (declared field ≡ length body) (pax ≡ length body + 1))
+  × cond (eqb tag 120) (Pax body 0 next) (next ≡ cond (extension tag) pax 0)
+
+abbrev pub Deliver : ℕ → List ℕ → List (ℕ × ℕ) → List ℕ → Type 0
+Deliver pax bytes [] sent = (sent ≡ []) × (pax ≡ 0)
+Deliver pax bytes ((at, size) ∷ more) sent =
+  (tag : ℕ) × (get_elem? bytes (at + 156) ≡ some tag)
+  × (flag next : ℕ) × (get_elem? bytes (at + 482) ≡ some flag)
+  × (size ≤ length (drop (at + 512) bytes))
+  × Measure tag flag pax (take 12 (drop (at + 124) bytes)) (take size (drop (at + 512) bytes)) next
+  × Zeros (take (after at size - (at + 512 + size)) (drop (at + 512 + size) bytes))
+  × (later : List ℕ) × (sent ≡ cond (extension tag) [] [ at ] ++ later)
+  × Deliver next bytes more later
+
+abbrev pub Delivered : List ℕ → List (ℕ × ℕ) → List ℕ → Type 0
+Delivered = Deliver 0
+
+-- Each operation for a real or synthetic row has a unique inverse.
+-- Resets and erases have no row. The classifier sees the operation codes.
+abbrev pub Backs : List (ℕ × ℕ) → ℕ → List (ℕ × ℕ) → Type 0
+Backs slots pos [] = ⊤
+Backs slots pos ((op, id) ∷ rest) =
+  (op ≤ 3)
+  × (flag : ℕ) × cond (eqb op 1 || eqb op 3)
+      (get_elem? slots id ≡ some (pos, flag)) ⊤
+  × Backs slots (pos + 1) rest
+
+abbrev pub Assigns : List (ℕ × ℕ) → List ℕ → ℕ → List (ℕ × ℕ) → Type 0
+Assigns plan flags id [] = ⊤
+Assigns plan flags id ((pos, flag) ∷ rest) =
+  (op : ℕ) × (get_elem? plan pos ≡ some (op, id)) × ((eqb op 1 || eqb op 3) ≡ true)
+  × (get_elem? flags pos ≡ some flag) × Assigns plan flags (id + 1) rest
+
+-- Ordinary payload bytes carry no framing information. The count comes
+-- from the slices fed to the body. PAX and GNU sparse bodies are kept.
+abbrev pub Frame : List ℕ → List ℕ → List ℕ → ℕ → ℕ → ℕ → Type 0
+Frame header body pad pax next tag =
+  (length header ≡ 512) × (get_elem? header 156 ≡ some tag)
+  × (more : ℕ) × (get_elem? header 482 ≡ some more)
+  × Measure tag more pax (take 12 (drop 124 header)) body next
+  × (length pad < 512) × ((length body + length pad) % 512 ≡ 0) × Zeros pad

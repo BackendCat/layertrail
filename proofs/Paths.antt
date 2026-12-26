@@ -1,0 +1,92 @@
+from Prim.Native.Nat use ℕ
+from Rattle.layercheck.specs use Change, action, classify, encode, erase, image, inventory, keep, put
+from Rattle.layercheck.crate.proofs.Visibility use visible
+from native.Bool use eqb
+from std.Bool use Bool, false, true, ◌&&◌, ◌||◌
+from std.List use List, [], map, ◌∷◌
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+-- Components are atoms. The root is the empty list.
+abbrev pub Name : Type 0
+Name = List ℕ
+
+pub data Entry : Type 0 where
+  directory leaf whiteout opaque : Name → Entry
+
+abbrev pub same : Name → Name → Bool
+same [] [] = true
+same [] (_ ∷ _) = false
+same (_ ∷ _) [] = false
+same (x ∷ xs) (y ∷ ys) = eqb x y && same xs ys
+
+abbrev pub above : Name → Name → Bool
+above [] [] = false
+above [] (_ ∷ _) = true
+above (_ ∷ _) [] = false
+above (x ∷ xs) (y ∷ ys) = eqb x y && above xs ys
+
+abbrev pub defines : Name → Entry → Bool
+defines p (directory q) = same q p
+defines p (leaf q) = same q p
+defines p _ = false
+
+abbrev pub removes : Name → Entry → Bool
+removes p (whiteout q) = same q p || above q p
+removes p _ = false
+
+abbrev pub masks : Name → Entry → Bool
+masks p (opaque q) = above q p
+masks p _ = false
+
+abbrev pub blocks : Name → Entry → Bool
+blocks p (leaf q) = above q p
+blocks p _ = false
+
+abbrev pub any : (Entry → Bool) → List Entry → Bool
+any test [] = false
+any test (e ∷ es) = test e || any test es
+
+abbrev pub layer : Name → List Entry → Change
+layer p es = action (any (defines p) es) (any (removes p) es) (any (masks p) es) (any (blocks p) es)
+
+swap : (a b c : Bool) → a || (b || c) ≡ b || (a || c)
+swap false b c = refl
+swap true false c = refl
+swap true true c = refl
+
+pub order : (p : Name) (a b : Entry) (es : List Entry) →
+  layer p (a ∷ b ∷ es) ≡ layer p (b ∷ a ∷ es)
+order p a b es =
+  let change = λ (test : Entry → Bool). swap (test a) (test b) (any test es) in
+  λ i. action (change (defines p) i) (change (removes p) i)
+              (change (masks p) i) (change (blocks p) i)
+
+-- The implementation omits layers that leave this path unchanged.
+abbrev pub compact : List Change → List Change
+compact [] = []
+compact (keep ∷ xs) = compact xs
+compact (put ∷ xs) = put ∷ compact xs
+compact (erase ∷ xs) = erase ∷ compact xs
+
+abbrev pub retain : List Change → List ℕ → List ℕ
+retain [] _ = []
+retain (_ ∷ _) [] = []
+retain (keep ∷ xs) (_ ∷ rest) = retain xs rest
+retain (put ∷ xs) (v ∷ rest) = v ∷ retain xs rest
+retain (erase ∷ xs) (v ∷ rest) = v ∷ retain xs rest
+
+pub sparse : (xs : List Change) (free : Bool) →
+  classify free (encode (compact xs)) ≡ retain xs (classify free (encode xs))
+sparse [] free = refl
+sparse (keep ∷ xs) true = sparse xs true
+sparse (keep ∷ xs) false = sparse xs false
+sparse (put ∷ xs) true = ap (1 ∷◌) (sparse xs false)
+sparse (put ∷ xs) false = ap (0 ∷◌) (sparse xs false)
+sparse (erase ∷ xs) true = ap (0 ∷◌) (sparse xs false)
+sparse (erase ∷ xs) false = ap (0 ∷◌) (sparse xs false)
+
+pub root : (p : Name) (stack : List (List Entry)) →
+  let xs = map (layer p) stack in
+  classify true (encode (compact xs)) ≡ retain xs (inventory (image xs) xs)
+root p stack =
+  let xs = map (layer p) stack in sparse xs true ∙ ap (retain xs) (visible xs)

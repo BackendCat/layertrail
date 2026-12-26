@@ -1,0 +1,53 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌%◌, ◌/◌, ◌*◌
+from Rattle.layercheck.specs use Deliver, Frame, Measure, Zeros, after, extension
+from native.List use drop, drop-drop, drop_left, drop-append_of_le, get_elem?, get_elem?-eq-get_or, get_or, get_or-append, get_or-drop, length, length-append, length-drop, take, take-append_of_le, take_left
+from std.Bool use cond
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use some
+from std.Path use ap, sym, ◌∙◌, ◌≡◌
+
+-- The IO premise is explicit. Each frame saw the next slices of this
+-- input, with the payload length recorded by the counter. The tag, PAX
+-- transition, zeros and delivered offsets are the append_frame clauses.
+abbrev pub Frames : ℕ → List ℕ → List (ℕ × ℕ) → List ℕ → Type 0
+Frames pax bytes [] sent = (sent ≡ []) × (pax ≡ 0)
+Frames pax bytes ((at, size) ∷ entries) sent =
+  (h b pad rest : List ℕ) × (drop at bytes ≡ h ++ (b ++ (pad ++ rest)))
+  × (length b ≡ size) × (next tag : ℕ) × Frame h b pad pax next tag
+  × (later : List ℕ) × (sent ≡ cond (extension tag) [] [ at ] ++ later)
+  × Frames next bytes entries later
+
+byte : (bytes h rest : List ℕ) (at i : ℕ) → drop at bytes ≡ h ++ rest → i < length h →
+  get_elem? bytes (at + i) ≡ get_elem? h i
+byte bytes h rest at i split inside =
+  let fits = ap length split ∙ length-append h rest in
+  get_elem?-eq-get_or bytes 0 (omega (length-drop at bytes))
+  ∙ ap some (sym (get_or-drop at bytes i 0) ∙ ap (λ l. get_or l i 0) split
+    ∙ get_or-append h rest 0 i inside)
+  ∙ sym (get_elem?-eq-get_or h 0 inside)
+
+-- A successful series of local checks implies the original whole-slice
+-- specification, including the exact PAX fields and the two flag bytes.
+pub delivered : (pax : ℕ) (bytes : List ℕ) (entries : List (ℕ × ℕ)) (sent : List ℕ) →
+  Frames pax bytes entries sent → Deliver pax bytes entries sent
+delivered pax bytes [] sent done = done
+delivered pax bytes ((at, size) ∷ entries) sent
+    (h, b, pad, rest, split, width, next, tag,
+     (full, kind, flag, more, measured, small, aligned, zero), later, order, steps) =
+  let suffix = pad ++ rest in
+  let body = b ++ suffix in
+  let start : drop (at + 512) bytes ≡ body =
+    sym (drop-drop 512 at bytes) ∙ (λ i. drop (sym full i) (split i)) ∙ drop_left h body in
+  let body-size = ap length start ∙ length-append b suffix in
+  let field : take 12 (drop (at + 124) bytes) ≡ take 12 (drop 124 h) =
+    ap (take 12) (sym (drop-drop 124 at bytes) ∙ ap (drop 124) split ∙ drop-append_of_le 124 h body omega)
+    ∙ take-append_of_le 12 (drop 124 h) body (omega (length-drop 124 h)) in
+  let contents : take size (drop (at + 512) bytes) ≡ b =
+    (λ i. take (sym width i) (start i)) ∙ take_left b suffix in
+  let end : drop (at + 512 + size) bytes ≡ suffix =
+    sym (drop-drop size (at + 512) bytes) ∙ (λ i. drop (sym width i) (start i)) ∙ drop_left b suffix in
+  let padding : after at size - (at + 512 + size) ≡ length pad = omega in
+  let bytes-pad = (λ i. take (padding i) (end i)) ∙ take_left pad rest in
+  (tag, byte bytes h body at 156 split omega ∙ kind,
+   flag, next, byte bytes h body at 482 split omega ∙ more,
+   omega, grind (measured), grind (zero), later, order, delivered next bytes entries later steps)

@@ -1,0 +1,84 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+from Rattle.layercheck.crate.needs use append_frame-returns-clause-frame-goal
+from Rattle.layercheck.crate.needs use program-loop-entry-preserved-goal, assigned-loop-slot-preserved-goal
+from Rattle.layercheck.specs use Assigns, Backs, offsets
+from Rattle.layercheck.crate.needs use override_size-returns-goal, pax_length-fields-preserved-goal
+from Rattle.layercheck.specs use size_key
+from std.Bool use true
+from Rattle.layercheck.crate.needs use sparse_extent-pages-preserved-goal
+
+from Prim.Native.Nat use suc, ◌+◌
+from Rattle.core.specs.Lemmas.Auto use auto, with_lists
+from Rattle.layercheck.specs use Deliver
+from Rattle.layercheck.crate.needs use receipt-loop-span-preserved-goal
+from native.List use length-append, drop, length-drop, length
+from std.List use [], ◌∷◌, append-nil, append_assoc
+from std.Logic use inl, inr
+from std.Path use ap, ◌≡◌
+
+pub mod Visibility
+pub mod Archive
+pub mod Stream
+pub mod Paths
+pub mod Occurrences
+
+pub ruleset default_tactic = (auto, with_lists, append-nil, append_assoc)
+
+pub receipt-loop-span-preserved {𝓁} : receipt-loop-span-preserved-goal {𝓁}
+receipt-loop-span-preserved k later =
+  let tag = k.element-bytes.value in
+  let extent = k.measure-updated.ensures.value _ k.in-Some-measure.is in
+  let pad = k.zeros-2.ensures.value k.if-not-zeros-2.is in
+  let step : Deliver k.loop-span.pax k.args.bytes.now
+        ((k.in-Some.field-0.now.0, k.in-Some.field-0.now.1) ∷ k.borrow-next.new) k.loop-span.pending.now =
+    (tag, grind, k.element-bytes-2.value, k.in-Some-measure.field-0, grind,
+     grind (length-drop (k.at.result + 512) k.args.bytes.now), grind (extent),
+     grind (pad), k.if-not-extension.pending.now, grind, grind) in
+  k.loop-span.invariant (grind (step))
+
+pub sparse_extent-pages-preserved {𝓁} : sparse_extent-pages-preserved-goal {𝓁}
+sparse_extent-pages-preserved k (n, links, size) =
+  k.pages.invariant
+    (suc n, (grind, grind, k.element-rest.value, k.element-rest.is, grind),
+     omega (length-drop 512 k.pages.rest.now, ap length k.split_at-rest.ensures.rest))
+
+pub override_size-returns {𝓁} : override_size-returns-goal {𝓁}
+override_size-returns k next same =
+  let key : size_key k.args.pair.now ≡ true = grind in
+  let number = k.decimal-n.ensures.value _ _ k.in-Some.is in
+  rw key (grind, k.in-Some.field-0.0, grind (number), grind)
+
+pub pax_length-fields-preserved {𝓁} : pax_length-fields-preserved-goal {𝓁}
+pax_length-fields-preserved k out (count, later) =
+  let len = k.decimal-len.ensures.value _ _ k.in-Some-decimal.is in
+  let pair = k.override_size-next.ensures.value _ k.in-Some-override_size.is in
+  k.fields.invariant out (suc count, (k.size.result, k.in-Some-decimal.field-0.1,
+    k.in-Some-override_size.field-0, grind (len), omega, omega, grind (pair), grind))
+
+pub program-loop-entry-preserved {𝓁} : program-loop-entry-preserved-goal {𝓁}
+program-loop-entry-preserved k =
+  (grind (append_assoc k.loop-entry.ops [ k.in-Some.field-0.now.0 ] (offsets k.borrow-next.new)), λ later.
+    let step : Backs k.args.slots.now (length k.loop-entry.ops)
+        ((k.in-Some.field-0.now.0, k.in-Some.field-0.now.1) ∷ k.borrow-next.new) =
+      elim k.after-if-op-eq1.branch [
+        inl way ↦ (grind, way.element-slots.value.1, grind, grind (length-append k.loop-entry.ops [ k.in-Some.field-0.now.0 ]))
+      | inr way ↦ (grind, 0, grind, grind (length-append k.loop-entry.ops [ k.in-Some.field-0.now.0 ])) ] in
+    k.loop-entry.invariant.1 (grind (step)))
+
+pub assigned-loop-slot-preserved {𝓁} : assigned-loop-slot-preserved-goal {𝓁}
+assigned-loop-slot-preserved k =
+  (omega, λ later.
+    let step : Assigns k.args.plan.now k.args.flags.now k.loop-slot.id
+        ((k.in-Some.field-0.now.0, k.in-Some.field-0.now.1) ∷ k.borrow-next.new) =
+      (k.element-plan.value.0, grind, grind, grind, grind) in
+    k.loop-slot.invariant.1 (grind (step)))
+
+pub append_frame-returns-clause-frame {𝓁} : append_frame-returns-clause-frame-goal {𝓁}
+append_frame-returns-clause-frame k ok part count =
+  let extent = k.extent-next.ensures.value _ k.in-Some.is part count in
+  let pad = k.zeros.ensures.value k.if-not-zeros.is in
+  (k.element-header.value,
+   (grind, k.element-header.is, k.element-header-2.value, k.element-header-2.is,
+    grind (extent), omega, omega (length-append k.args.kept.now part), pad),
+   grind (append-nil k.args.s.old.sent))

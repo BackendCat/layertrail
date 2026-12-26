@@ -1,0 +1,11 @@
+#!/bin/sh
+# For a source checkout. The release archive contains the executable.
+root=$(dirname "$0")
+if [ -x "$root/bazel-bin/cli/layertrail" ]; then
+    exec "$root/bazel-bin/cli/layertrail" "$@"
+fi
+if [ -x "$root/.cache/bin/layertrail" ]; then
+    exec "$root/.cache/bin/layertrail" "$@"
+fi
+echo "Build layertrail with bazel build //cli:layertrail" >&2
+exit 2

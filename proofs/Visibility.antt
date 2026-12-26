@@ -1,0 +1,89 @@
+from Prim.Native.Nat use suc, ℕ, ◌<◌, ◌≤◌
+from Rattle.layercheck.specs use Change, classify, encode, erase, image, inventory, keep, next, put
+from native.Bool use eqb
+from native.List use length
+from std.Bool use Bool, cond, false, true, ◌&&◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ◌∙◌, ap, refl, ◌≡◌
+
+pub place : (xs : List Change) → image xs ≤ length xs
+place [] = omega
+place (put ∷ xs) = omega
+place (erase ∷ xs) = omega
+place (keep ∷ xs) = omega (place xs)
+
+pub cleared : (xs : List Change) (w : ℕ) → (w ≡ 0) ⊎ (length xs < w) →
+  classify false (encode xs) ≡ inventory w xs
+cleared [] w outside = refl
+cleared (put ∷ xs) w outside =
+  let skip : eqb w (suc (length xs)) ≡ false = grind in
+  rw skip (ap (λ ys. 0 ∷ ys) (cleared xs w (grind)))
+cleared (erase ∷ xs) w outside =
+  let skip : eqb w (suc (length xs)) ≡ false = grind in
+  rw skip (ap (λ ys. 0 ∷ ys) (cleared xs w (grind)))
+cleared (keep ∷ xs) w outside =
+  let skip : eqb w (suc (length xs)) ≡ false = grind in
+  rw skip (ap (λ ys. 0 ∷ ys) (cleared xs w (grind)))
+
+pub visible : (xs : List Change) → classify true (encode xs) ≡ inventory (image xs) xs
+visible [] = refl
+visible (put ∷ xs) =
+  let same : eqb (suc (length xs)) (suc (length xs)) ≡ true = grind in
+  rw same (ap (λ ys. 1 ∷ ys) (cleared xs (suc (length xs)) (inr omega)))
+visible (erase ∷ xs) =
+  let skip : eqb 0 (suc (length xs)) ≡ false = grind in
+  rw skip (ap (λ ys. 0 ∷ ys) (cleared xs 0 (inl refl)))
+visible (keep ∷ xs) =
+  let skip : eqb (image xs) (suc (length xs)) ≡ false = grind (place xs) in
+  rw skip (ap (λ ys. 0 ∷ ys) (visible xs))
+
+pub rows : (ops : List ℕ) (free : Bool) → length (classify free ops) ≡ length ops
+rows [] free = refl
+rows (x ∷ xs) free = ap suc (rows xs (next free x))
+
+
+abbrev pub tape : List (List Change) → List ℕ
+tape [] = []
+tape (xs ∷ more) = 0 ∷ (encode xs ++ tape more)
+
+abbrev pub inventories : List (List Change) → List ℕ
+inventories [] = []
+inventories (xs ∷ more) = 0 ∷ (inventory (image xs) xs ++ inventories more)
+
+pub segment : (ops : List ℕ) (more : List (List Change)) (free : Bool) →
+  classify free (ops ++ tape more) ≡ classify free ops ++ classify true (tape more)
+segment [] [] free = refl
+segment [] (xs ∷ more) true = refl
+segment [] (xs ∷ more) false = refl
+segment (op ∷ ops) more free = ap (λ ys. cond (free && eqb op 1) 1 0 ∷ ys)
+  (segment ops more (next free op))
+
+pub batch : (groups : List (List Change)) → classify true (tape groups) ≡ inventories groups
+batch [] = refl
+batch (xs ∷ more) = ap (λ ys. 0 ∷ ys)
+  (segment (encode xs) more true ∙ (λ i. visible xs i ++ batch more i))
+
+-- Use the operation position as the identity, even when contents repeat.
+abbrev pub select : ℕ → ℕ → List ℕ → List ℕ
+select wanted n [] = []
+select wanted n (x ∷ xs) = cond (eqb wanted x)
+  (n ∷ select wanted (suc n) xs) (select wanted (suc n) xs)
+
+abbrev pub Split : ℕ → List ℕ → List ℕ → List ℕ → Type 0
+Split n [] live gone = (live ≡ []) × (gone ≡ [])
+Split n (x ∷ xs) live gone =
+  ((x ≡ 1) × (rest : List ℕ) × (live ≡ n ∷ rest) × Split (suc n) xs rest gone)
+  ⊎ ((x ≡ 0) × (rest : List ℕ) × (gone ≡ n ∷ rest) × Split (suc n) xs live rest)
+
+pub partition : (ops : List ℕ) (free : Bool) (n : ℕ) →
+  let flags = classify free ops in Split n flags (select 1 n flags) (select 0 n flags)
+partition [] free n = (refl, refl)
+partition (op ∷ ops) free n =
+  let flags = classify (next free op) ops in
+  let split = partition ops (next free op) (suc n) in
+  let step : (show : Bool) → let all = cond show 1 0 ∷ flags in
+      Split n all (select 1 n all) (select 0 n all) =
+    elim [ true ↦ inl (refl, select 1 (suc n) flags, refl, split)
+        | false ↦ inr (refl, select 0 (suc n) flags, refl, split) ] in
+  step (free && eqb op 1)

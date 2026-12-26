@@ -1,0 +1,543 @@
+#![targets("x86_64-linux")]
+
+#[total]
+pub fn classify(ops: &[u8]) -> Vec<u8>
+    ensures { result ≡ specs.classify true ops.now }
+{
+    let mut flags = Vec::new();
+    let mut free = true;
+    for &op in ops {
+        flags.push(if free && op == 1 { 1 } else { 0 });
+        free = op == 0 || (free && op != 1 && op != 2);
+    }
+    flags
+}
+
+#[total]
+pub fn covers(entries: &[(u64, u64)], total: u64, tail: u64) -> bool
+    ensures { result ≡ true → specs.Covers 0 entries.now total tail }
+{
+    let mut pos = 0u64;
+    for &entry in entries {
+        let (offset, size) = entry;
+        if offset != pos || size > 68719476736 || pos > 68719476736 {
+            return false;
+        }
+        pos += 512 + (size + 511) / 512 * 512;
+    }
+    tail >= 1024 && tail % 512 == 0 && tail <= total && pos == total - tail
+}
+
+#[test]
+fn version_flags() {
+    let flags = classify(&[3, 0, 2, 1, 0, 1, 1, 0, 3, 1]);
+    assert!(flags.as_slice() == &[0, 0, 0, 0, 0, 1, 0, 0, 0, 1][..]);
+}
+
+#[test]
+fn aligned_archive() {
+    let records = [(0, 513), (1536, 0)];
+    assert!(covers(&records, 3072, 1024));
+    assert!(!covers(&records, 3071, 1024));
+    assert!(!covers(&records, 2560, 512));
+}
+
+#[total]
+fn zeros(bytes: &[u8]) -> bool
+    ensures { result ≡ true → specs.Zeros bytes.now }
+{
+    for &byte in bytes {
+        if byte != 0 { return false; }
+    }
+    true
+}
+
+#[total]
+fn magnitude(field: &[u8], binary: bool, expected: u64) -> bool
+    ensures { result ≡ true → specs.magnitude binary 0 field.now ≡ expected }
+{
+    let mut n = 0u64;
+    for &digit in field {
+        if n > 68719476736 { return false; }
+        if binary {
+            n = n * 256 + digit as u64;
+        } else if digit != 0 && digit != 32 {
+            if digit < 48 || digit > 55 { return false; }
+            n = n * 8 + (digit - 48) as u64;
+        }
+    }
+    n == expected
+}
+
+#[total]
+fn declared(field: &[u8], expected: u64) -> bool
+    ensures { result ≡ true → specs.declared field.now ≡ expected }
+{
+    if field.len() != 12 { return false; }
+    if field[0] == 128 {
+        magnitude(field.split_at(1).1, true, expected)
+    } else {
+        magnitude(field, false, expected)
+    }
+}
+
+#[total]
+fn decimal(input: &[u8], stop: u8) -> Option<(u64, usize)>
+    ensures { (n count : ℕ) → result ≡ Some (n, count) → specs.decimal stop input.now 0 0 n count }
+{
+    let mut n = 0u64;
+    let mut count = 0usize;
+    for &b in input {
+        if b == stop {
+            if count == 0 { return None; }
+            return Some((n, count));
+        }
+        if b < 48 || b > 57 || count >= 12 || n > 99999999999 { return None; }
+        n = n * 10 + (b - 48) as u64;
+        count += 1;
+    }
+    None
+}
+
+#[total]
+fn sparse_extent(field: &[u8], body: &[u8], start: u8) -> bool
+    ensures { result ≡ true → specs.Sparse start field.now body.now }
+{
+    let mut rest = body;
+    let mut more = start;
+    'pages: for _ in body {
+        if more == 0 { break; }
+        if more != 1 || rest.len() < 512 { return false; }
+        more = rest[504];
+        rest = rest.split_at(512).1;
+    }
+    more == 0 && declared(field, rest.len() as u64)
+}
+
+#[total]
+fn override_size(pair: &[u8], old: u64) -> Option<u64>
+    ensures { (next : ℕ) → result ≡ Some next → specs.Override pair.now old next }
+{
+    if pair.len() < 5 || pair[0] != 115 || pair[1] != 105 || pair[2] != 122
+        || pair[3] != 101 || pair[4] != 61 {
+        return Some(old);
+    }
+    if old != 0 { return None; }
+    let Some((n, count)) = decimal(pair.split_at(5).1, 10) else { return None; };
+    if pair.len() < 7 || count != pair.len() - 6 || n > 68719476736 { return None; }
+    Some(n + 1)
+}
+
+#[total]
+fn pax_length(body: &[u8]) -> Option<u64>
+    ensures { (out : ℕ) → result ≡ Some out → specs.Pax body.now 0 out }
+{
+    let mut rest = body;
+    let mut old = 0u64;
+    'fields: for _ in body {
+        if rest.len() == 0 { break; }
+        let Some((len, digits)) = decimal(rest, 32) else { return None; };
+        let size = len as usize;
+        if digits > 12 || size < digits + 4 || size > rest.len() { return None; }
+        let (record, after) = rest.split_at(size);
+        let pair = record.split_at(digits + 1).1;
+        let Some(next) = override_size(pair, old) else { return None; };
+        old = next;
+        rest = after;
+    }
+    if rest.len() != 0 { return None; }
+    Some(old)
+}
+
+#[total]
+fn measure(tag: u8, more: u8, pax: u64, field: &[u8], body: &[u8]) -> Option<u64>
+    ensures { (next : ℕ) → result ≡ Some next → specs.Measure tag more pax field.now body.now next }
+{
+    let metadata = tag == b'x' || tag == b'g' || tag == b'L' || tag == b'K';
+    if tag == b'S' {
+        if !sparse_extent(field, body, more) { return None; }
+    } else if metadata || pax == 0 {
+        if !declared(field, body.len() as u64) { return None; }
+    } else if pax - 1 != body.len() as u64 {
+        return None;
+    }
+    if tag == b'x' {
+        if pax != 0 { return None; }
+        return pax_length(body);
+    }
+    Some(if metadata { pax } else { 0 })
+}
+
+#[total]
+pub fn receipt(bytes: &[u8], spans: &[(u64, u64)], tail: usize, sent: &[u64]) -> bool
+    ensures ranges { result ≡ true → specs.Covers 0 spans.now (length bytes.now) tail }
+    ensures end { result ≡ true → specs.Zeros (drop (length bytes.now - tail) bytes.now) }
+    ensures order { result ≡ true → specs.Delivered bytes.now spans.now sent.now }
+{
+    if !covers(spans, bytes.len() as u64, tail as u64) || tail > bytes.len() {
+        return false;
+    }
+    if !zeros(bytes.split_at(bytes.len() - tail).1) { return false; }
+
+    let mut pending = sent;
+    let mut pax = 0u64;
+    for &span in spans {
+        let (offset, size) = span;
+        if offset > 68719476736 || size > 68719476736 { return false; }
+        let at = offset as usize;
+        let end = at + 512 + size as usize;
+        let next = at + 512 + (size as usize + 511) / 512 * 512;
+        if next > bytes.len() || end > next { return false; }
+        let pad = bytes.split_at(end).1.split_at(next - end).0;
+        if !zeros(pad) { return false; }
+
+        let tag = bytes[at + 156];
+        let extension = tag == b'x' || tag == b'g' || tag == b'L' || tag == b'K';
+        let field = bytes.split_at(at + 124).1.split_at(12).0;
+        let data = bytes.split_at(at + 512).1;
+        if size as usize > data.len() { return false; }
+        let body = data.split_at(size as usize).0;
+        let more = bytes[at + 482];
+        let Some(updated) = measure(tag, more, pax, field, body) else { return false; };
+        pax = updated;
+        if !extension {
+            if pending.len() == 0 || pending[0] != offset { return false; }
+            pending = pending.split_at(1).1;
+        }
+    }
+    pending.len() == 0 && pax == 0
+}
+
+#[test]
+fn exact_delivery() {
+    let mut raw = [0u8; 2560];
+    raw[156] = b'x';
+    raw[668] = b'0';
+    raw[512 + 134] = 49;
+    raw[1024] = 123;
+    let spans = [(0, 0), (512, 1)];
+    assert!(receipt(&raw, &spans, 1024, &[512]));
+    assert!(!receipt(&raw, &spans, 1024, &[]));
+    assert!(!receipt(&raw, &spans, 1024, &[0, 512]));
+    assert!(!receipt(&raw, &spans, 1024, &[512, 512]));
+    raw[1025] = 1;
+    assert!(!receipt(&raw, &spans, 1024, &[512]));
+    raw[1025] = 0;
+    raw[2559] = 1;
+    assert!(!receipt(&raw, &spans, 1024, &[512]));
+}
+
+// The rule takes ownership of the checked sequence, including the metadata
+// associated with each position. The parser cannot substitute a parallel list.
+#[total]
+pub fn admit<T: Drop>(bytes: &[u8], spans: &[(u64, u64)], tail: usize, rows: Vec<(u64, T)>)
+    -> Option<Vec<(u64, T)>>
+    ensures order { (accepted : _) → result ≡ Some accepted → accepted ≡ rows }
+    ensures ranges { (accepted : _) → result ≡ Some accepted → specs.Covers 0 spans.now (length bytes.now) tail }
+    ensures end { (accepted : _) → result ≡ Some accepted → specs.Zeros (drop (length bytes.now - tail) bytes.now) }
+    ensures members { (accepted : _) → result ≡ Some accepted → specs.Delivered bytes.now spans.now (specs.offsets accepted) }
+{
+    let mut sent = Vec::new();
+    for row in &rows {
+        sent.push(row.0);
+    }
+    if !receipt(bytes, spans, tail, &sent) { return None; }
+    Some(rows)
+}
+
+#[test]
+fn cannot_swallow_header() {
+    let mut raw = [0u8; 2048];
+    raw[156] = b'0';
+    raw[668] = b'0';
+    assert!(receipt(&raw, &[(0, 0), (512, 0)], 1024, &[0, 512]));
+    assert!(!receipt(&raw, &[(0, 512)], 1024, &[0]));
+    raw[132] = b'1';
+    raw[133] = b'0';
+    raw[134] = b'0';
+    raw[135] = b'0';
+    assert!(receipt(&raw, &[(0, 512)], 1024, &[0]));
+    raw[124] = 128;
+    raw[132] = 0;
+    raw[133] = 0;
+    raw[134] = 2;
+    raw[135] = 0;
+    assert!(receipt(&raw, &[(0, 512)], 1024, &[0]));
+}
+
+// The rule's input grows by exactly this layer, retaining every earlier row.
+#[total]
+pub fn extend<T: Drop>(bytes: &[u8], spans: &[(u64, u64)], tail: usize,
+                       prior: Vec<T>, rows: Vec<(u64, T)>) -> Option<Vec<T>>
+    ensures input { (out : _) → result ≡ Some out → out ≡ prior ++ specs.records rows }
+    ensures ranges { (out : _) → result ≡ Some out → specs.Covers 0 spans.now (length bytes.now) tail }
+    ensures end { (out : _) → result ≡ Some out → specs.Zeros (drop (length bytes.now - tail) bytes.now) }
+    ensures members { (out : _) → result ≡ Some out → specs.Delivered bytes.now spans.now (specs.offsets rows) }
+{
+    let Some(accepted) = admit(bytes, spans, tail, rows) else { return None; };
+    let mut out = prior;
+    for item in accepted {
+        out.push(item.1);
+    }
+    Some(out)
+}
+
+#[test]
+fn rule_input() {
+    let mut raw = [0u8; 2048];
+    raw[156] = b'0';
+    raw[668] = b'0';
+    let spans = [(0, 0), (512, 0)];
+    let mut prior = Vec::new();
+    prior.push(31u64);
+    let mut layer = Vec::new();
+    layer.push((0, 41u64));
+    layer.push((512, 59u64));
+    let result = extend(&raw, &spans, 1024, prior, layer).unwrap();
+    assert!(result.as_slice() == &[31, 41, 59][..]);
+}
+
+#[test]
+fn exceptional_lengths() {
+    let mut raw = [0u8; 3072];
+    raw[156] = b'x';
+    raw[133] = b'1';
+    raw[134] = b'1';
+    raw[512..521].copy_from_slice(b"9 size=0\n");
+    raw[1024 + 156] = b'0';
+    raw[1536 + 156] = b'0';
+    let merged = [(0, 9), (1024, 512)];
+    assert!(!receipt(&raw, &merged, 1024, &[1024]));
+    assert!(receipt(&raw, &[(0, 9), (1024, 0), (1536, 0)], 1024, &[1024, 1536]));
+    raw[1024 + 156] = b'S';
+    assert!(!receipt(&raw, &merged, 1024, &[1024]));
+    raw[1024 + 482] = 1;
+    assert!(receipt(&raw, &merged, 1024, &[1024]));
+    raw[1536 + 504] = 1;
+    assert!(!receipt(&raw, &merged, 1024, &[1024]));
+}
+
+// Grouping can reorder rows. Check both directions of the position map.
+#[total]
+fn program(plan: &[(u8, u32)], slots: &[(usize, u8)]) -> Option<Vec<u8>>
+    ensures codes { (ops : _) → result ≡ Some ops → ops ≡ specs.offsets plan.now }
+    ensures back { (ops : _) → result ≡ Some ops → specs.Backs slots.now 0 plan.now }
+{
+    let mut ops = Vec::new();
+    for &entry in plan {
+        let (op, id) = entry;
+        if op > 3 { return None; }
+        if op == 1 || op == 3 {
+            if id as usize >= slots.len() { return None; }
+            if slots[id as usize].0 != ops.len() { return None; }
+        }
+        ops.push(op);
+    }
+    Some(ops)
+}
+
+#[total]
+fn assigned(plan: &[(u8, u32)], flags: &[u8], slots: &[(usize, u8)]) -> bool
+    ensures { result ≡ true → specs.Assigns plan.now flags.now 0 slots.now }
+{
+    let mut id = 0u64;
+    for &slot in slots {
+        if id > 4294967295 { return false; }
+        let (pos, flag) = slot;
+        if pos >= plan.len() || pos >= flags.len() { return false; }
+        let (op, owner) = plan[pos];
+        if op != 1 && op != 3 { return false; }
+        if owner as u64 != id || flags[pos] != flag { return false; }
+        id += 1;
+    }
+    true
+}
+
+#[total]
+pub fn decide<T: Drop>(rows: Vec<T>, plan: &[(u8, u32)], slots: &[(usize, u8)]) -> Option<Vec<T>>
+    ensures same { (out : _) → result ≡ Some out → out ≡ rows }
+    ensures count { (out : _) → result ≡ Some out → length out ≡ length slots.now }
+    ensures back { (out : _) → result ≡ Some out → specs.Backs slots.now 0 plan.now }
+    ensures flags {
+        (out : _) → result ≡ Some out →
+          specs.Assigns plan.now (specs.classify true (specs.offsets plan.now)) 0 slots.now
+    }
+{
+    if rows.len() != slots.len() { return None; }
+    let Some(ops) = program(plan, slots) else { return None; };
+    let flags = classify(&ops);
+    if !assigned(plan, &flags, slots) { return None; }
+    Some(rows)
+}
+
+#[test]
+fn group_order() {
+    let plan = [(3, 1), (0, 0), (1, 2), (1, 0)];
+    let slots = [(3, 0), (0, 0), (2, 1)];
+    let mut rows = Vec::new();
+    rows.push(41u64);
+    rows.push(43);
+    rows.push(47);
+    let output = decide(rows, &plan, &slots).unwrap();
+    assert!(output.as_slice() == &[41, 43, 47][..]);
+    let flags = classify(&program(&plan, &slots).unwrap());
+    assert!(!assigned(&plan, &flags, &[(3, 1), (0, 0), (2, 1)]));
+    assert!(!assigned(&plan, &flags, &[(3, 0), (3, 0), (2, 1)]));
+    assert!(!assigned(&plan, &flags, &[(1, 0), (0, 0), (2, 1)]));
+    assert!(program(&[(3, 1), (1, 2), (1, 2), (1, 0)], &slots).is_none());
+    assert!(program(&plan, &slots[..2]).is_none());
+}
+
+// Keep the counters private. Only slices can advance them.
+#[derive(Drop)]
+pub struct Body {
+    count: u64,
+}
+
+#[total]
+pub fn empty_body() -> Body
+    ensures { result.count ≡ 0 }
+{
+    Body { count: 0 }
+}
+
+#[total]
+pub fn feed(body: &mut Body, bytes: &[u8]) -> bool
+    ensures { result ≡ true → body.new.count ≡ body.old.count + length bytes.now }
+{
+    if bytes.len() > 68719476736 || body.count > 68719476736 { return false; }
+    body.count += bytes.len() as u64;
+    true
+}
+
+#[derive(Drop)]
+pub struct Stream {
+    spans: Vec<(u64, u64)>,
+    sent: Vec<u64>,
+    pax: u64,
+    tail: u64,
+}
+
+#[total]
+pub fn stream() -> Stream
+    ensures { (result.spans ≡ []) × (result.sent ≡ []) × (result.pax ≡ 0) × (result.tail ≡ 0) }
+{
+    Stream { spans: Vec::new(), sent: Vec::new(), pax: 0, tail: 0 }
+}
+
+#[total]
+fn extent(tag: u8, more: u8, pax: u64, field: &[u8], kept: &[u8], count: u64) -> Option<u64>
+    ensures {
+        (next : ℕ) → result ≡ Some next → (part : List ℕ) → length part ≡ count →
+          specs.Measure tag more pax field.now (kept.now ++ part) next
+    }
+{
+    if tag == b'S' || tag == b'x' {
+        if count != 0 { return None; }
+        return measure(tag, more, pax, field, kept);
+    }
+    if kept.len() > 68719476736 || count > 68719476736 { return None; }
+    let size = kept.len() as u64 + count;
+    let metadata = tag == b'g' || tag == b'L' || tag == b'K';
+    if metadata || pax == 0 {
+        if !declared(field, size) { return None; }
+    } else if pax - 1 != size {
+        return None;
+    }
+    Some(if metadata { pax } else { 0 })
+}
+
+#[total]
+pub fn append_frame(s: &mut Stream, at: u64, header: &[u8], kept: &[u8], body: Body, pad: &[u8]) -> bool
+    ensures frame {
+        result ≡ true → (part : List ℕ) → length part ≡ body.count →
+        (tag : ℕ) × specs.Frame header.now (kept.now ++ part) pad.now s.old.pax s.new.pax tag
+        × (s.new.sent ≡ s.old.sent ++ cond (specs.extension tag) [] [ at ])
+    }
+    ensures span {
+        result ≡ true → (s.new.spans ≡ s.old.spans ++ [ (at, length kept.now + body.count) ])
+          × (s.old.tail ≡ 0) × (s.new.tail ≡ 0)
+    }
+{
+    if s.tail != 0 || header.len() != 512 || kept.len() > 68719476736 || body.count > 68719476736 {
+        return false;
+    }
+    let size = kept.len() as u64 + body.count;
+    if pad.len() >= 512 || (size + pad.len() as u64) % 512 != 0 || !zeros(pad) { return false; }
+    let tag = header[156];
+    let field = header.split_at(124).1.split_at(12).0;
+    let Some(next) = extent(tag, header[482], s.pax, field, kept, body.count) else { return false; };
+    s.pax = next;
+    s.spans.push((at, size));
+    if tag != b'x' && tag != b'g' && tag != b'L' && tag != b'K' {
+        s.sent.push(at);
+    }
+    true
+}
+
+#[total]
+pub fn trailer(s: &mut Stream, bytes: &[u8]) -> bool
+    ensures {
+        result ≡ true → specs.Zeros bytes.now × (s.new.tail ≡ s.old.tail + length bytes.now)
+      × (s.new.sent ≡ s.old.sent) × (s.new.spans ≡ s.old.spans) × (s.new.pax ≡ s.old.pax)
+    }
+{
+    if s.tail > 68719476736 || bytes.len() > 68719476736 || !zeros(bytes) { return false; }
+    s.tail += bytes.len() as u64;
+    true
+}
+
+#[total]
+pub fn seal<T: Drop>(s: Stream, total: u64, prior: Vec<T>, rows: Vec<(u64, T)>) -> Option<Vec<T>>
+    ensures input { (out : _) → result ≡ Some out → out ≡ prior ++ specs.records rows }
+    ensures ranges { (out : _) → result ≡ Some out → specs.Covers 0 s.spans total s.tail }
+    ensures order { (out : _) → result ≡ Some out → (specs.offsets rows ≡ s.sent) × (s.pax ≡ 0) }
+{
+    if s.pax != 0 || !covers(&s.spans, total, s.tail) { return None; }
+    let mut sent = Vec::new();
+    for row in &rows {
+        sent.push(row.0);
+    }
+    if sent.as_slice() != s.sent.as_slice() { return None; }
+    let mut out = prior;
+    for item in rows {
+        out.push(item.1);
+    }
+    Some(out)
+}
+
+#[test]
+fn fragmented() {
+    let mut s = stream();
+    let mut h = [0u8; 512];
+    h[135] = 51;
+    let mut body = empty_body();
+    assert!(feed(&mut body, &[1, 2]));
+    assert!(feed(&mut body, &[3]));
+    assert!(append_frame(&mut s, 0, &h, &[], body, &[0; 509]));
+    assert!(trailer(&mut s, &[0; 500]));
+    assert!(trailer(&mut s, &[0; 524]));
+    let mut rows = Vec::new();
+    rows.push((0, 22u64));
+    let out = seal(s, 2048, Vec::new(), rows).unwrap();
+    assert!(out.as_slice() == &[22][..]);
+}
+
+#[test]
+fn stream_refusals() {
+    let mut h = [0u8; 512];
+    h[135] = 48;
+    let mut s = stream();
+    let mut b = empty_body();
+    assert!(feed(&mut b, &[1]));
+    assert!(!append_frame(&mut s, 0, &h, &[], b, &[0; 511]));
+    assert!(append_frame(&mut s, 0, &h, &[], empty_body(), &[]));
+    assert!(append_frame(&mut s, 512, &h, &[], empty_body(), &[]));
+    assert!(!trailer(&mut s, &[0, 1]));
+    assert!(trailer(&mut s, &[0; 1024]));
+    assert!(!append_frame(&mut s, 1024, &h, &[], empty_body(), &[]));
+    let mut rows = Vec::new();
+    rows.push((512, 2u64));
+    rows.push((0, 1u64));
+    assert!(seal(s, 2048, Vec::new(), rows).is_none());
+}

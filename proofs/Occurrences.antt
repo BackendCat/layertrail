@@ -1,0 +1,134 @@
+from Prim.Native.Nat use ℕ, suc, ◌+◌
+from Rattle.layercheck.specs use Change, classify, encode, erase, image, keep, put
+from Rattle.layercheck.crate.proofs.Paths use
+  Entry, Name, any, compact, defines, directory, layer, leaf, opaque, same, whiteout
+from Rattle.layercheck.crate.proofs.Visibility use Split, select
+from native.Bool use eqb
+from native.List use length, length-append
+from std.Bool use Bool, cond, false, true, ◌||◌
+from std.List use List, [], map, ◌++◌, ◌∷◌
+from std.Logic use inl, inr
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+-- Find the flag of a particular definition in its sparse group.
+-- Two would mean that no flag was returned for that occurrence.
+abbrev pub at : List Change → List ℕ → ℕ
+at _ [] = 2
+at [] (x ∷ xs) = x
+at (_ ∷ more) (_ ∷ xs) = at more xs
+
+abbrev pub flag : Bool → List Change → List Change → ℕ
+flag free above below =
+  at (compact above) (classify free (encode (compact above ++ (put ∷ compact below))))
+
+masked : (xs ys : List Change) → flag false xs ys ≡ 0
+masked [] ys = refl
+masked (put ∷ xs) ys = masked xs ys
+masked (erase ∷ xs) ys = masked xs ys
+masked (keep ∷ xs) ys = masked xs ys
+
+abbrev pub wins : List Change → List Change → Bool
+wins xs ys = eqb (image (xs ++ (put ∷ ys))) (suc (length ys))
+
+pub binding : (xs ys : List Change) → flag true xs ys ≡ cond (wins xs ys) 1 0
+binding [] ys =
+  let yes : eqb (suc (length ys)) (suc (length ys)) ≡ true = grind in
+  rw yes refl
+binding (keep ∷ xs) ys = binding xs ys
+binding (erase ∷ xs) ys =
+  let no : eqb 0 (suc (length ys)) ≡ false = grind in
+  rw no (masked xs ys)
+binding (put ∷ xs) ys =
+  let no : eqb (suc (length (xs ++ (put ∷ ys)))) (suc (length ys)) ≡ false =
+    grind (length-append xs (put ∷ ys)) in
+  rw no (masked xs ys)
+
+abbrev pub Stack : Type 0
+Stack = List (List Entry)
+
+-- Keep the surrounding layers with each entry in archive order within
+-- its layer. A definition at p supplies put for the current layer.
+pub data Occurrence : Type 0 where
+  row : Stack → Entry → Stack → Occurrence
+
+abbrev pub flatten : Stack → Stack → List Occurrence
+flatten above [] = []
+flatten above (es ∷ lower) =
+  map (λ e. row above e lower) es ++ flatten (above ++ [ es ]) lower
+
+abbrev pub result : Occurrence → ℕ
+result (row a (leaf p) b) = flag true (map (layer p) a) (map (layer p) b)
+result (row a (directory p) b) = flag true (map (layer p) a) (map (layer p) b)
+result (row a (opaque p) b) = 0
+result (row a (whiteout p) b) = 0
+
+abbrev pub live : Occurrence → Bool
+live (row a (leaf p) b) = wins (map (layer p) a) (map (layer p) b)
+live (row a (directory p) b) = wins (map (layer p) a) (map (layer p) b)
+live (row a (opaque p) b) = false
+live (row a (whiteout p) b) = false
+
+pub correct : (r : Occurrence) → result r ≡ cond (live r) 1 0
+correct (row a (leaf p) b) = binding (map (layer p) a) (map (layer p) b)
+correct (row a (directory p) b) = binding (map (layer p) a) (map (layer p) b)
+correct (row a (opaque p) b) = refl
+correct (row a (whiteout p) b) = refl
+
+pub split : (rs : List Occurrence) (n : ℕ) →
+  let flags = map result rs in Split n flags (select 1 n flags) (select 0 n flags)
+split [] n = (refl, refl)
+split (r ∷ rs) n =
+  let flags = map result rs in
+  let rest = split rs (suc n) in
+  let step : (show : Bool) → let all = cond show 1 0 ∷ flags in
+      Split n all (select 1 n all) (select 0 n all) =
+    elim [ true ↦ inl (refl, select 1 (suc n) flags, refl, rest)
+        | false ↦ inr (refl, select 0 (suc n) flags, refl, rest) ] in
+  rw (correct r) (step (live r))
+
+abbrev pub count : Stack → ℕ
+count [] = 0
+count (es ∷ lower) = length es + count lower
+
+same_length : {A B : Type 0} (f : A → B) (xs : List A) → length (map f xs) ≡ length xs
+same_length f [] = refl
+same_length f (x ∷ xs) = ap suc (same_length f xs)
+
+size : (a b : Stack) → length (flatten a b) ≡ count b
+size a [] = refl
+size a (es ∷ lower) =
+  let f = λ (e : Entry). row a e lower in
+  length-append (map f es) (flatten (a ++ [ es ]) lower)
+    ∙ (λ i. same_length f es i + size (a ++ [ es ]) lower i)
+
+pub complete : (stack : Stack) →
+  let flags = map result (flatten [] stack) in
+  (length flags ≡ count stack) × Split 0 flags (select 1 0 flags) (select 0 0 flags)
+complete stack =
+  (same_length result (flatten [] stack) ∙ size [] stack, split (flatten [] stack) 0)
+
+
+identical : (p : Name) → same p p ≡ true
+identical [] = refl
+identical (x ∷ xs) =
+  let yes : eqb x x ≡ true = grind in
+  rw yes (identical xs)
+
+found : (p : Name) (e : Entry) (before after : List Entry) →
+  defines p e ≡ true → any (defines p) (before ++ (e ∷ after)) ≡ true
+found p e [] after hit = rw hit refl
+found p e (x ∷ xs) after hit =
+  let step : (b : Bool) → b || true ≡ true = elim [ false ↦ refl | true ↦ refl ] in
+  ap (defines p x ||◌) (found p e xs after hit) ∙ step (defines p x)
+
+pub exact : (p : Name) (e : Entry) (before after : List Entry) →
+  defines p e ≡ true → layer p (before ++ (e ∷ after)) ≡ put
+exact p e before after hit = rw (found p e before after hit) refl
+
+pub file : (p : Name) (before after : List Entry) →
+  layer p (before ++ (leaf p ∷ after)) ≡ put
+file p before after = exact p (leaf p) before after (identical p)
+
+pub folder : (p : Name) (before after : List Entry) →
+  layer p (before ++ (directory p ∷ after)) ≡ put
+folder p before after = exact p (directory p) before after (identical p)
