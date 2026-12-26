@@ -34,8 +34,8 @@ files are read and lines are written, is held by tests.
 
 | Promise | Held by | Where |
 | --- | --- | --- |
-| Status 1 comes only with a match, and a match always gives 1 | tests | `ImageTests.test_patterns`, `ImageTests.test_history_origins_and_privacy` |
-| If the image can't be read or the report can't be written, the status is 2 | tests | `Hostile.test_stdout_error`, `Damage.test_regions` |
+| A completed scan and report give status 1 exactly when a pattern matches | tests | `ImageTests.test_patterns`, `ImageTests.test_history_origins_and_privacy` |
+| Read or write errors give status 2, even on a match | tests | `Hostile.test_stdout_error`, `Damage.test_regions` |
 | A pattern that could never match is refused | tests for `.`, `..`, empty parts, marker names, path limits and wildcards | `ImageTests.test_patterns` |
 | Contents of files, values of variables and raw build commands are never printed | tests | `Hostile.test_controls_and_privacy`, `ImageTests.test_variables` |
 
