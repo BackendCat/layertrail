@@ -137,7 +137,7 @@ A visible version alone cannot trigger this check.
 
 ## Compared to
 
-[Trivy](https://trivy.dev/docs/latest/guide/scanner/secret/) and [TruffleHog](https://github.com/trufflesecurity/trufflehog) also scan contents. Check which layers your settings cover. TruffleHog can verify credentials with their issuer. [Dredge](https://github.com/mthalman/dredge) explores layers. `docker history --no-trunc` shows recorded build steps and arguments.
+[Trivy](https://trivy.dev/docs/latest/guide/scanner/secret/) and [TruffleHog](https://github.com/trufflesecurity/trufflehog) also scan contents. Check which layers your settings cover. TruffleHog can verify credentials with their issuer. [Dredge](https://github.com/mthalman/dredge) explores layers. `docker history --no-trunc IMAGE` shows recorded steps and arguments.
 
 ## Guarantees
 

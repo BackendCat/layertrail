@@ -10,9 +10,8 @@ deleted "app/.env" from layer 3 step 7 COPY by layer 4 step 8 RUN - look here
 
 - `deleted` means that a later layer removed the path. `replaced` means that a
   later layer has a newer version of it. The old bytes are in the image either way.
-- Layers count from the base image up, starting at 1. A step is a line of the
-  image's history, also counted from the base. `docker history` shows the same
-  steps in the opposite order. Steps that change no files count too.
+- Layers and history steps count from 1 at the base. Steps can leave files unchanged.
+  `docker history IMAGE` shows steps newest first.
 - The word after the step is the instruction. It is `unknown` if the history
   has none that the program knows.
 - Paths have no leading slash. Unusual characters are escaped as in JSON.
@@ -40,11 +39,10 @@ path, size, layer, step and SHA-256.
 
 ## Variables
 
-A value of `ENV` stays in the configuration of the image. A value that is given with
-`--build-arg` stays in its history. The report names such a variable if its name
+The image configuration stores `ENV` values. Build arguments can appear in its history. The report names such a variable if its name
 contains a word such as `TOKEN`, `PASSWORD` or `API_KEY`, and if it has a value.
 This never changes the exit status. `--history` names all variables and steps.
-No option prints values. `docker history --no-trunc` does.
+`docker history --no-trunc IMAGE` shows recorded values.
 
 ## Patterns
 
