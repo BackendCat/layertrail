@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.2 - unreleased
+## 0.2.2 - 2026-12-26
 
 - Refuse `--fail-if-hidden` patterns that contain a `..` step, name a
   deletion marker or cannot fit an image path. These could give status 0
