@@ -59,9 +59,10 @@ impl Reader {
             hash: None, inline: inline.map(|_| Vec::with_capacity(size)) };
         let mut kind = "tar";
         if let Some(b) = blob {
-            if b.digest.is_some() && b.compression != Some("tar") { raw.hash = Some(hashing::start()); }
-            let head = raw.fill()?;
-            kind = b.compression.unwrap_or_else(|| compression::format(head));
+            if b.digest.is_some() { raw.hash = Some(hashing::start()); }
+            kind = compression::format(raw.fill()?);
+            // The hash of the unpacked bytes is the same one.
+            if kind == "tar" { raw.hash = None; }
         }
         let decoder = compression::Decoder::new(kind, size, &mut raw)?;
         Ok(Self { raw, decoder, buf: Vec::new(), pos: 0, total: 0, limit, hash: blob.map(|_| hashing::start()) })

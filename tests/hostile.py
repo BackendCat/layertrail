@@ -4,6 +4,7 @@ import gzip
 import io
 import json
 import os
+import struct
 import subprocess
 import tarfile
 import tempfile
@@ -41,6 +42,13 @@ class Hostile(unittest.TestCase):
         for kind, error in [("layer.v1.tar+fiction", "media type"), ("layer.v1.tar+encrypted", "encrypted")]:
             edited = edit_manifest(source, lambda m: m["layers"][0].update(mediaType=OCI + kind))
             self.assertIn(error, run(edited, code=2))
+        # Public images name a compression that isn't the one of the bytes. Engines read them.
+        frame = b"\x28\xb5\x2f\xfd\xa0" + struct.pack("<I", len(block)) + (8 * len(block) + 1).to_bytes(3, "little") + block
+        for stored in (block, gzip.compress(block), frame):
+            source = image([block], oci=True, compressed=lambda _: stored)
+            for kind in ("tar", "tar+gzip", "tar+zstd"):
+                edited = edit_manifest(source, lambda m: m["layers"][0].update(mediaType=OCI + "layer.v1." + kind))
+                self.assertEqual(report(edited)["layers"][0]["sha256"], digest(stored)[7:])
         repeated = image([block, block], oci=True)
         self.assertIn(b"1 repeated layer", run(repeated))
         self.assertEqual(report(repeated)["repeated_layers"], 1)

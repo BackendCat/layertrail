@@ -67,6 +67,8 @@ Tests hold the rest:
 - Without `manifest.json` the index has to lead to exactly one image. One image
   under several tags counts once.
 - Attestations of BuildKit are skipped. They count as `not scanned`.
+- The first bytes of a layer decide how it is unpacked, not the type that the manifest
+  names. Some public images name the wrong one, and engines read them.
 - A layer that is missing, or that is only a link to a server, is refused. Nothing is
   ever fetched.
 

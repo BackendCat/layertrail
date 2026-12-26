@@ -4,7 +4,6 @@ use std::collections::BTreeSet;
 pub struct Blob {
     pub path: String,
     pub digest: Option<String>,
-    pub compression: Option<&'static str>,
     pub size: Option<usize>,
     pub inline: Option<String>,
 }
@@ -62,17 +61,19 @@ fn sha(value: &Json) -> Check<String> {
     hex(value.text()?.strip_prefix("sha256:").ok_or("expected SHA-256")?)
 }
 
-fn codec(media: &str) -> Check<&'static str> {
+// The type only shows that this is a layer. Public images call Zstandard layers gzip, and engines go by
+// the first bytes, as the reader does.
+fn known(media: &str) -> Check<()> {
     match media {
         "application/vnd.oci.image.layer.v1.tar" |
         "application/vnd.oci.image.layer.nondistributable.v1.tar" |
-        "application/vnd.docker.image.rootfs.diff.tar" => Ok("tar"),
+        "application/vnd.docker.image.rootfs.diff.tar" |
         "application/vnd.oci.image.layer.v1.tar+gzip" |
         "application/vnd.oci.image.layer.nondistributable.v1.tar+gzip" |
         "application/vnd.docker.image.rootfs.diff.tar.gzip" |
-        "application/vnd.docker.image.rootfs.foreign.diff.tar.gzip" => Ok("gzip"),
+        "application/vnd.docker.image.rootfs.foreign.diff.tar.gzip" |
         "application/vnd.oci.image.layer.v1.tar+zstd" |
-        "application/vnd.oci.image.layer.nondistributable.v1.tar+zstd" => Ok("zstd"),
+        "application/vnd.oci.image.layer.nondistributable.v1.tar+zstd" => Ok(()),
         _ if media.contains("encrypted") => Err("encrypted layer"),
         _ => Err("unsupported layer media type"),
     }
@@ -87,7 +88,7 @@ impl Blob {
         let digest = sha(desc.get("digest")?)?;
         let path = format!("blobs/sha256/{}", digest);
         let size = desc.get("size")?.number()?;
-        Ok(Self { path, digest: Some(digest), size: Some(size), inline, compression: None })
+        Ok(Self { path, digest: Some(digest), size: Some(size), inline })
     }
 
     pub fn bytes(&self, store: &mut Store, limit: usize) -> Check<Vec<u8>> {
@@ -150,14 +151,14 @@ fn manifest(store: &mut Store, docker: Option<&Json>) -> Check<(Option<String>, 
         if docker.is_none() || store.has("oci-layout")? { return Err("missing image index"); }
         let digest = hex(config.strip_prefix("blobs/sha256/").or_else(|| config.strip_suffix(".json"))
             .ok_or("Docker config name")?)?;
-        let meta = Blob { path: config.to_string(), digest: Some(digest), size: None, inline: None, compression: None };
+        let meta = Blob { path: config.to_string(), digest: Some(digest), size: None, inline: None };
         let mut layers = Vec::new();
         for name in legacy {
             let digest = match name.strip_prefix("blobs/sha256/") {
                 Some(value) => Some(hex(value)?),
                 None => None,
             };
-            layers.push(Blob { path: name.to_string(), digest, size: None, inline: None, compression: None });
+            layers.push(Blob { path: name.to_string(), digest, size: None, inline: None });
         }
         return Ok((None, meta, layers));
     }
@@ -206,8 +207,8 @@ fn manifest(store: &mut Store, docker: Option<&Json>) -> Check<(Option<String>, 
             if docker.is_some() && legacy.len() != list.len() { return Err(DISAGREE); }
             let mut layers = Vec::new();
             for entry in list {
-                let mut layer = Blob::descriptor(entry)?;
-                layer.compression = Some(codec(entry.get("mediaType")?.text()?)?);
+                known(entry.get("mediaType")?.text()?)?;
+                let layer = Blob::descriptor(entry)?;
                 if docker.is_some() && legacy[layers.len()] != layer.path { return Err(DISAGREE); }
                 layers.push(layer);
             }
@@ -230,21 +231,19 @@ fn attestation(desc: &Json) -> Check<bool> {
 // Never dereference a URL. Require the named local blob to satisfy it.
 fn bind_source(layers: &mut [Blob], ids: &[String], key: &str, desc: &Json) -> Check<()> {
     let id = hex(key.strip_prefix("sha256:").ok_or("Docker source DiffID")?)?;
-    let kind = codec(desc.get("mediaType")?.text()?)?;
+    known(desc.get("mediaType")?.text()?)?;
     let source = Blob::descriptor(desc)?;
     if source.inline.is_some() { return Err("inline Docker source"); }
     let mut found = false;
     for (i, layer) in layers.iter_mut().enumerate() {
         if ids[i] != id { continue; }
         if (layer.digest.is_some() && layer.digest != source.digest)
-            || (layer.size.is_some() && layer.size != source.size)
-            || (layer.compression.is_some() && layer.compression != Some(kind)) {
+            || (layer.size.is_some() && layer.size != source.size) {
             return Err("conflicting Docker layer source");
         }
         found = true;
         layer.digest = source.digest.clone();
         layer.size = source.size;
-        layer.compression = Some(kind);
     }
     if !found { return Err("unmatched Docker layer source"); }
     Ok(())
