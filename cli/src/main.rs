@@ -9,7 +9,8 @@ mod store;
 mod tar;
 mod tree;
 
-use std::io::{self, Write};
+use std::io::{self, IsTerminal, Write};
+use std::time::Instant;
 
 type Check<T> = Result<T, &'static str>;
 const VERSION: &str = "0.2.0";
@@ -30,6 +31,8 @@ fn scan(path: &str) -> Check<Inventory> {
     let image = image::select(&mut store)?;
     let mut tree = tree::Tree::new();
     let mut lengths = Vec::new();
+    let terminal = io::stderr().is_terminal();
+    let mut last = Instant::now();
     let mut left = 32768 * MIB;
     let mut stored = 32768 * MIB;
     for (i, layer) in image.layers.iter().enumerate() {
@@ -39,6 +42,10 @@ fn scan(path: &str) -> Check<Inventory> {
         let size = tree.layer(reader, i + 1, &mut budget, layer, &image.ids[i])?;
         left -= size;
         lengths.push(size);
+        if terminal && last.elapsed().as_secs() >= 2 {
+            let _ = writeln!(io::stderr(), "layertrail: checked layer {} of {}", i + 1, image.layers.len());
+            last = Instant::now();
+        }
     }
     Ok(Inventory { image, rows: tree.finish()?, lengths, outside: store.outside()? })
 }
@@ -112,7 +119,9 @@ fn run() -> Check<bool> {
     let matches = options.matches(&inventory.rows)?;
     let stdout = io::stdout();
     let mut out = io::BufWriter::new(stdout.lock());
-    options.render(&inventory, &matches, &mut out).and_then(|_| out.flush()).map_err(|_| "stdout")?;
+    options.render(&inventory, &matches, &mut out).and_then(|_| out.flush()).map_err(|error| {
+        if error.kind() == io::ErrorKind::BrokenPipe { "closed pipe" } else { "stdout" }
+    })?;
     Ok(!matches.is_empty())
 }
 
@@ -120,6 +129,7 @@ fn main() {
     let status = match run() {
         Ok(false) => 0,
         Ok(true) => 1,
+        Err("closed pipe") => 2,
         Err(why) => {
             let _ = writeln!(io::stderr(), "layertrail: refused: {}", why);
             2
