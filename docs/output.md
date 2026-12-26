@@ -23,12 +23,12 @@ If a layer hides more than three files under one folder, they share a line with
 their number. Files that a package manager rewrites with each installation share
 a line per layer. `--list` names every file.
 
-When any regular file data has lost all its names, the summary gives the
-total logical bytes and the largest such version (first in archive order
-on a tie). A live hard link keeps the bytes out of this total. Losing the
-last link counts the original data once. Separate writes count separately,
-even with identical contents. Holes in sparse files count toward length.
-This cannot predict compressed size or space freed by a rebuild.
+`hidden file data` adds up the regular files that no name leads to any more,
+and names the largest, the first one on a tie. It is missing if there are none.
+A hard link that is still visible keeps its file out of the sum. A file that was
+written twice counts twice, also with the same contents, and holes in sparse
+files count too. A kB is 1000 bytes, and `--json` has the exact sizes. The sum
+doesn't tell what a rebuild saves, since layers are compressed.
 
 The number in the last line counts regular files, hard links and symlinks.
 Directories, devices and markers aren't counted. `not scanned` counts files that

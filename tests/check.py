@@ -434,7 +434,7 @@ class ImageTests(unittest.TestCase):
             'replaced 1 package manager file from layer 1 step 2 unknown by layer 2 step 3 unknown',
             'replaced "srv/app/config.json" from layer 1 step 2 unknown by layer 2 step 3 unknown',
             '--list names every file',
-            '177 hidden file bytes (logical), largest "usr/lib/gcc/part/0" (4 bytes) from layer 1',
+            'hidden file data: 177 bytes before compression, largest "usr/lib/gcc/part/0" (4 bytes) from layer 1',
             '45 hidden file versions (43 deleted, 2 replaced) in 2 layers'])
         picked = run(source, "--fail-if-hidden", "usr/lib/gcc/part/7", "--fail-if-hidden", "token", code=1)
         self.assertIn(b'deleted "usr/lib/gcc/part/7" from layer 1 step 2 unknown by layer 2 step 3 unknown - matches\n', picked)
@@ -450,12 +450,18 @@ class ImageTests(unittest.TestCase):
                     ("sym", (SYM, "/long/path")), ("cfg", b"abc")])
         top = tar([(".wh." + name, b"") for name in ["tool", "alias", "old", "sym"]] + [("cfg", b"d")])
         source = image([base, top])
-        self.assertIn(b'8 hidden file bytes (logical), largest "tool" (5 bytes) from layer 1', run(source))
-        self.assertNotIn(b"hidden file bytes", run(source, "--list"))
-        self.assertNotIn(b"hidden file bytes", run(image([base, tar([(".wh.old", b"")])])))
+        self.assertIn(b'hidden file data: 8 bytes before compression, largest "tool" (5 bytes) from layer 1', run(source))
+        self.assertNotIn(b"hidden file data", run(source, "--list"))
+        self.assertNotIn(b"hidden file data", run(image([base, tar([(".wh.old", b"")])])))
         # A repeated write is another version even if the content is identical.
         repeated = image([tar([("a", b"xx")]), tar([("a", b"xx")]), tar([("a", b"")])])
-        self.assertIn(b'4 hidden file bytes (logical), largest "a" (2 bytes) from layer 1', run(repeated))
+        self.assertIn(b'hidden file data: 4 bytes before compression, largest "a" (2 bytes) from layer 1', run(repeated))
+
+    def test_hidden_amounts(self):
+        for size, said in ((1, b"1 byte"), (999, b"999 bytes"), (1000, b"1.0 kB"), (999999, b"999.9 kB"), (12345678, b"12.3 MB")):
+            with self.subTest(size=size):
+                answer = run(image([tar([("a", bytes(size))]), tar([(".wh.a", b"")])]))
+                self.assertIn(b"hidden file data: " + said + b" before compression, largest \"a\" (" + said + b") from layer 1\n", answer)
 
     def test_group_sizes(self):
         # Three losses keep their names, four share a line. A symlink is a loss like a file.

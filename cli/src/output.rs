@@ -118,6 +118,13 @@ fn plural(n: usize) -> &'static str {
     if n == 1 { "" } else { "s" }
 }
 
+// For people. --json has the exact numbers.
+fn amount(n: usize) -> String {
+    if n < 1000 { return format!("{} byte{}", n, plural(n)); }
+    let (unit, name) = if n < 1000000 { (1000, "kB") } else if n < 1000000000 { (1000000, "MB") } else { (1000000000, "GB") };
+    format!("{}.{} {}", n / unit, n % unit * 10 / unit, name)
+}
+
 fn command(inv: &Inventory, layer: usize) -> String {
     match inv.image.steps[layer - 1] {
         Some(step) => format!("layer {} step {} {}", layer, step, inv.image.history[step - 1].command),
@@ -260,8 +267,8 @@ impl Options {
             if largest.map_or(true, |prior| row.size > prior.size) { largest = Some(row); }
         }
         if let Some(row) = largest {
-            writeln!(out, "{} hidden file byte{} (logical), largest {} ({} byte{}) from layer {}",
-                bytes, plural(bytes), quoted(&row.path), row.size, plural(row.size), row.layer)?;
+            writeln!(out, "hidden file data: {} before compression, largest {} ({}) from layer {}",
+                amount(bytes), quoted(&row.path), amount(row.size), row.layer)?;
         }
         Ok(())
     }

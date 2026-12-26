@@ -22,7 +22,7 @@ The program has a small made-up image like this inside:
 $ layertrail --example | layertrail
 deleted "app/.env" from layer 1 step 1 COPY by layer 2 step 2 RUN - look here
 replaced "app/config.json" from layer 1 step 1 COPY by layer 2 step 2 RUN
-33 hidden file bytes (logical), largest "app/config.json" (23 bytes) from layer 1
+hidden file data: 33 bytes before compression, largest "app/config.json" (23 bytes) from layer 1
 2 hidden file versions (1 deleted, 1 replaced) in 2 layers
 ```
 
@@ -59,14 +59,14 @@ A saved file or OCI folder needs no extra copy.
 
 - First come the lines that end in `look here`: names such as `.env`, `id_ed25519` or `.git/config`, and variables such as `NPM_TOKEN` whose value stays in the image as a build argument or `ENV`.
 - Then come all other hidden files. More than three under one folder share a line, and so do the files that each package installation rewrites. `--list` names every file, `--json` gives [all details](docs/output.md).
-- The byte count shows how much regular file data has no visible name left and where the largest such file came from. Compression and sharing affect the space you can save. For a multi-stage build, check the image you ship. Files left in a different stage do not count.
+- `hidden file data` adds up the files that no name leads to any more. In the registry they take less, since layers are compressed. For a multi-stage build, check the image that you ship: files left in another stage aren't in it.
 - It never prints the contents of a file or the value of a variable. Paths can still tell something, so mind who reads the log.
 
 ## In GitHub Actions
 
 After building and before pushing, stop if a layer hides a file named `.env`.
 The job summary names the paths. Anyone who can see the run can read them.
-This example pins the 0.1.0 Action. Use the 0.2.0 CLI for the byte count.
+The Action runs layertrail 0.1.0, whose report has no line for `hidden file data`.
 
 ```yaml
 name: layertrail
