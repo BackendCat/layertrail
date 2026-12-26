@@ -19,7 +19,8 @@ deleted "app/.env" from layer 3 step 7 COPY by layer 4 step 8 RUN - look here
 
 Marked files come first, one per line. The rest group by hiding layer and reason.
 Package manager files get a count even for one file. Other files group by the
-first two folders in the path. Four or more share a line. `--list` names every file.
+first two folders in the path. Four or more share a line. A group can give a range
+of source layers. Use `--json` for the layers that added and hid each file.
 
 `hidden file data` adds up the regular files that no name leads to any more,
 and names the largest, the first one on a tie. It is missing if there are none.

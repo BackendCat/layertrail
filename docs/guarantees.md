@@ -26,9 +26,9 @@ files are read and lines are written, is held by tests.
 | Whether an entry is hidden follows from applying the layers from the base up | proof, and tests for turning names, links and markers into the input of the proof | `Paths.root`, `Occurrences.correct`, `projections.test` |
 | Each entry is either hidden or visible, never both and never neither | proof | `Occurrences.complete`, `decide` |
 | A replaced file is reported also if the new bytes are the same | tests | `ImageTests.test_path_version_not_storage` |
-| The report names the layer that added the file and the first later layer that hid it | tests | `projections.test`, `ImageTests.test_summary` |
+| JSON names each file's source layer and the first layer that hid it | tests | `projections.test`, `ImageTests.test_summary` |
 | The default byte count includes each regular version once if all its names were hidden | tests | `ImageTests.test_hidden_bytes` |
-| Each hidden file is named, or counted in a line for its folder or for the package manager | tests | `ImageTests.test_summary`, `survey.measure` |
+| Each hidden file appears by name or in a folder or package count | tests | `ImageTests.test_summary`, `survey.measure` |
 
 ### Use it in a script
 
