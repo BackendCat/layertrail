@@ -16,8 +16,8 @@ A release may have only the proved archive.
 
 The first example works without Docker.
 
-Start in an empty folder. Use [GitHub CLI](https://cli.github.com/) for
-the attestation. On a Mac, `uname -m` prints `arm64` on Apple silicon
+Start in an empty folder. The command that checks who built the archive
+needs a current [GitHub CLI](https://cli.github.com/) signed in to GitHub. On a Mac, `uname -m` prints `arm64` on Apple silicon
 or `x86_64` on Intel or under Rosetta. On Linux set `platform` to
 `linux-arm64` or `linux-x86_64-old` instead and use `sha256sum -c`.
 

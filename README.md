@@ -38,7 +38,7 @@ Unproved means this build lacks Rattle's compiler proof.
 
 ### Proved build
 
-Start in an empty folder. The archive contains one static program. The last line runs the example above.
+Start in an empty folder. The archive contains one static program. The last line runs the example above. To verify the build before running it, stop after the checksum and use the command below.
 
 <!-- script -->
 ```sh
@@ -49,7 +49,7 @@ curl -fLO "https://github.com/BackendCat/layertrail/releases/download/v0.2.1/lay
   ./layertrail --example | ./layertrail
 ```
 
-The checksum checks the download. To check who built it, run the following with [gh](https://cli.github.com) in the download folder before unpacking. Stop if verification fails.
+The checksum detects a damaged download. To check the origin, use a current [GitHub CLI](https://cli.github.com) signed in to GitHub. Run this in the download folder before unpacking. Stop if verification fails.
 
 ```sh
 gh attestation verify layertrail-0.2.1-linux-x86_64.tar.gz --repo BackendCat/layertrail \
