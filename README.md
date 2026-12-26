@@ -94,7 +94,8 @@ If that folder is in memory, the copy takes memory. A saved file or OCI folder n
 
 ## What it shows
 
-- The report marks some names with `look here`, including `.env`, `id_ed25519` or `.git/config`, and variables such as `NPM_TOKEN` whose value stays in the image as a build argument or `ENV`.
+- `look here` flags names such as `.env`, `id_ed25519` and `NPM_TOKEN`.
+  File hints skip folders such as `docs`, `examples` and `tests`. Use `--fail-if-hidden .env` to check those too.
 - The report groups large sets of hidden files under one folder and files that package managers rewrite. Pattern matches have their own lines. `--list` names every file, `--json` gives [all details](docs/output.md).
 - `hidden file data` counts each regular file version once, before compression. A visible hard link keeps that version out of the sum. The number says little about how much registry space a rebuild would save. For a multi-stage build, check the image that you ship: files left in another stage aren't in it.
 - It never prints the contents of a file or the value of a variable. Paths can reveal names and JSON includes file hashes. Check who can read the log.
@@ -148,7 +149,7 @@ Rattle is a language whose compiler checks proofs about the code. It is a resear
 - Memory grows with the number and length of paths and the size of sparse files. Set time and memory limits when others choose the image.
 - On one Linux builder a test image with 60 layers and 10 GB of mostly zero bytes took 42 seconds and 5 MiB of memory with gzip. Here 10 GB is the file data after unpacking.
 - With 60 layers of hard-to-compress data the archive itself reached 10 GB. It took 51 seconds with gzip or 42 seconds with zstd, both under 5 MiB.
-- `look here` goes by names. A file with an ordinary name gets none, and a harmless file can get one.
+- Name hints can miss secrets or flag harmless files.
 - Labels, commands and the attestations of BuildKit aren't searched. An attestation with `mode=max` can contain build arguments.
 - Without `manifest.json`, archives with several images are refused. Encrypted layers and layers available only by URL are refused.
 - An eStargz layer can pass as ordinary gzip. The scan lists its index as a file and can differ from the mounted image.
