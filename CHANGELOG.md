@@ -2,7 +2,10 @@
 
 ## 0.2.4 - Unreleased
 
-The guide explains when image history can hide a variable assignment and how to interpret an empty report.
+- Withhold uncertain build argument names. A value with spaces could
+  appear in part as a name and hide another argument. The summary
+  warns about unclear arguments. `--history` shows `?` for names
+  that could be part of a value, including in JSON.
 
 ## 0.2.3 - 2026-12-26
 
