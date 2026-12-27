@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.4 - Unreleased
+## 0.2.4 - 2026-12-27
 
 - Withhold uncertain build argument names. A value with spaces could
   appear in part as a name and hide another argument. The summary
