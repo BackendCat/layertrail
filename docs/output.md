@@ -41,6 +41,14 @@ Build arguments can appear in image history. `docker history --no-trunc IMAGE`
 shows recorded values. `--history` lists final `ENV` names and build steps with
 the first name in each `ARG` and up to 256 names per recognized `RUN` prefix.
 
+A space in a value can make the next word look like another assignment.
+When the number of words containing `=` differs from a declared count of two
+or more, the summary warns about unclear build arguments. After the first
+name, `--history` shows `?` for uncertain names, including in JSON.
+An assignment in the command itself can also cause this warning.
+The scan also warns and stops reading names at a word without `=` inside the prefix.
+Check the original build privately. A missing hint cannot rule out exposure.
+
 Hints flag nonempty values by name, for example `PASSWORD` or `API_KEY`.
 `TOKEN` must be a whole word, as in `NPM_TOKEN`. Underscores separate words.
 Hints skip names ending in `_FILE` or containing `ALLOW_EMPTY`. They never change the exit status.

@@ -99,6 +99,7 @@ If that folder is in memory, the copy takes memory. A saved file or OCI folder n
 - Groups count hidden files by folder or package manager. Matches get separate lines.
   `--list` names every file. `--json` gives [all details](docs/output.md).
 - `hidden file data` counts each regular file version once, before compression. A visible hard link keeps that version out of the sum. The number says little about how much registry space a rebuild would save. For a multi-stage build, check the image that you ship: files left in another stage aren't in it.
+- If the summary flags unclear build arguments, check the original build privately. A value with spaces can hide another name. See [Variables](docs/output.md#variables).
 - It never prints the contents of a file or the value of a variable. Paths can reveal names and JSON includes file hashes. Check who can read the log.
 
 ## In GitHub Actions

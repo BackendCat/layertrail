@@ -512,6 +512,25 @@ class ImageTests(unittest.TestCase):
             with self.subTest(pattern=pattern):
                 run(source, "--fail-if-hidden", pattern, code=1)
 
+    def test_ambiguous_run_arguments(self):
+        def sample(words):
+            def config(c):
+                c["history"][1]["created_by"] = "RUN |2 " + words + " /bin/sh -c echo demo # buildkit"
+            return image([tar([]), tar([])], adjust=config)
+
+        # The same bytes can mean A="blue Plum=pear" or Plum="pear DEMO_TOKEN=red".
+        for words in ("A=blue Plum=pear DEMO_TOKEN=red", "A=blue Plum=pear more DEMO_TOKEN=red",
+                      "A=blue PLUM_TOKEN=pear B=red", "A=blue extra Plum=pear", "A=blue"):
+            with self.subTest(words=words):
+                data = sample(words)
+                self.assertIn(b"unclear build arguments", run(data))
+                for flags in [(), ("--history",), ("--list", "--history"), ("--history", "--json")]:
+                    self.assertNotIn(b"plum", run(data, *flags).lower())
+                self.assertEqual(report(data, "--history")["history"][1]["args"], ["A", "?"])
+        plain = sample("A=blue DEMO_TOKEN=red")
+        self.assertIn(b'DEMO_TOKEN', run(plain))
+        self.assertEqual(report(plain, "--history")["history"][1]["args"], ["A", "DEMO_TOKEN"])
+
     def test_variables(self):
         def config(c):
             c["config"]["Env"] = ["API_KEY=made-up", "DB_PASSWORD=", "DB_PASSWORD_FILE=/run/x", "TOKENIZERS=1"]

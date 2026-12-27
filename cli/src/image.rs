@@ -17,6 +17,7 @@ pub struct Variable {
 pub struct Step {
     pub command: &'static str,
     pub args: Vec<Variable>,
+    pub ambiguous: bool,
 }
 
 pub struct Image {
@@ -355,18 +356,28 @@ fn instruction(raw: &str) -> Step {
         _ if nop.is_none() && (shell.is_some() || word.starts_with('|')) => "RUN",
         _ => "unknown",
     };
+    let mut ambiguous = false;
     if command == "RUN" {
         let lead = if word == "RUN" { words.next().unwrap_or("") } else { word };
         if let Some(count) = lead.strip_prefix('|') {
             let n = count.parse::<usize>().unwrap_or(0);
-            for token in words.take(n.min(256)) {
+            // Builders join arguments with spaces. A later assignment can be
+            // part of a value, even when it looks like a valid name. Count
+            // candidates through the command since it has no reliable delimiter.
+            ambiguous = n > 1 && words.clone().filter(|w| w.contains('=')).count() != n;
+            for (i, token) in words.take(n.min(256)).enumerate() {
                 if !token.contains('=') {
+                    ambiguous = true;
                     args.push(variable("?"));
                     break;
                 }
-                args.push(variable(token));
+                if ambiguous && i > 0 {
+                    args.push(variable("?"));
+                } else {
+                    args.push(variable(token));
+                }
             }
         }
     }
-    Step { command, args }
+    Step { command, args, ambiguous }
 }

@@ -211,6 +211,9 @@ impl Options {
         }
         named.clear();
         for (i, step) in inv.image.history.iter().enumerate() {
+            if step.ambiguous {
+                writeln!(out, "unclear build arguments in the image history, step {} - look here", i + 1)?;
+            }
             for item in step.args.iter().filter(|item| sensitive(item)) {
                 if named.insert(&item.name) {
                     writeln!(out, "build argument {} has a value in the image history, step {} - look here", quoted(&item.name), i + 1)?;
