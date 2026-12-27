@@ -6,11 +6,11 @@ A release may have only the proved archive.
 
 | System | File |
 | --- | --- |
-| x86-64-v3 Linux (proved) | `layertrail-0.2.3-linux-x86_64.tar.gz` |
-| Apple silicon | `layertrail-0.2.3-macos-arm64-unproved.tar.gz` |
-| Intel Mac | `layertrail-0.2.3-macos-x86_64-unproved.tar.gz` |
-| Linux ARM64 | `layertrail-0.2.3-linux-arm64-unproved.tar.gz` |
-| Older x86-64 Linux | `layertrail-0.2.3-linux-x86_64-old-unproved.tar.gz` |
+| x86-64-v3 Linux (proved) | `layertrail-0.2.4-linux-x86_64.tar.gz` |
+| Apple silicon | `layertrail-0.2.4-macos-arm64-unproved.tar.gz` |
+| Intel Mac | `layertrail-0.2.4-macos-x86_64-unproved.tar.gz` |
+| Linux ARM64 | `layertrail-0.2.4-linux-arm64-unproved.tar.gz` |
+| Older x86-64 Linux | `layertrail-0.2.4-linux-x86_64-old-unproved.tar.gz` |
 
 ## Download and check
 
@@ -23,14 +23,14 @@ or `x86_64` on Intel or under Rosetta. On Linux set `platform` to
 
 ```sh
 platform=macos-$(uname -m)
-name=layertrail-0.2.3-$platform-unproved
+name=layertrail-0.2.4-$platform-unproved
 file=$name.tar.gz
-url=https://github.com/BackendCat/layertrail/releases/download/v0.2.3
+url=https://github.com/BackendCat/layertrail/releases/download/v0.2.4
 curl -fLO "$url/$file" &&
   curl -fLO "$url/$file.sha256" &&
   shasum -a 256 -c "$file.sha256" &&
   gh attestation verify "$file" --repo BackendCat/layertrail \
-    --source-ref refs/tags/v0.2.3 \
+    --source-ref refs/tags/v0.2.4 \
     --signer-workflow BackendCat/layertrail/.github/workflows/unproved.yml &&
   tar -xzf "$file" &&
   cd "./$name" &&

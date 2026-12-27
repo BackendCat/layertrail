@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.4 - Unreleased
+
+The guide explains when image history can hide a variable assignment and how to interpret an empty report.
+
 ## 0.2.3 - 2026-12-26
 
 - A Rattle project can now depend on `layercheck` without adding
