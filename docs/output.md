@@ -53,6 +53,26 @@ Hints flag nonempty values by name, for example `PASSWORD` or `API_KEY`.
 `TOKEN` must be a whole word, as in `NPM_TOKEN`. Underscores separate words.
 Hints skip names ending in `_FILE` or containing `ALLOW_EMPTY`. They never change the exit status.
 
+## Check an image before pushing it
+
+In a trusted Linux x86-64 release job with Trivy installed, add these steps after the build.
+Set `IMAGE` to the local tag you plan to push. Use a fresh runner and keep the tag unchanged.
+
+```yaml
+- run: docker save -o "$RUNNER_TEMP/image.tar" "$IMAGE"
+- run: trivy image --scanners secret --exit-code 1 --input "$RUNNER_TEMP/image.tar"
+- uses: BackendCat/layertrail@1475167309d867e316b26ac9cf82e297f567bab1
+  with:
+    image: ${{ runner.temp }}/image.tar
+    fail-if-hidden: .env
+- run: docker push "$IMAGE"
+```
+
+[Trivy](https://trivy.dev/docs/latest/guide/scanner/secret/) checks contents.
+The Action checks the same archive for a hidden `.env` (exit 1). A visible `.env` alone passes the path check.
+Keep the default step conditions so a finding, a failed read or a missing tool stops the push.
+Keep the archive private.
+
 ## Patterns
 
 Use `--fail-if-hidden GLOB` up to 32 times. Each pattern allows up to 512 bytes,
