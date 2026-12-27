@@ -14,7 +14,7 @@ from speed import header, monitor
 
 def measure(count, changes=False):
     body = bytes(81920)
-    payload = digest(body)[7:]
+    payload = digest(body, bare=True)
     z = zlib.compressobj(1, wbits=31)
     checksum = hashlib.sha256()
     data = bytearray()
@@ -39,7 +39,7 @@ def measure(count, changes=False):
         files.append(("upper.tar", upper))
         ids.append(digest(upper))
     config = encode({"os": "linux", "rootfs": {"type": "layers", "diff_ids": ids}})
-    key = digest(config)[7:] + ".json"
+    key = digest(config, bare=True) + ".json"
     manifest = encode([{"Config": key, "Layers": [name for name, _ in files]}])
     source = tar(files + [(key, config), ("manifest.json", manifest)])
     peak = [0]
@@ -68,7 +68,7 @@ def measure(count, changes=False):
         row = rows[count + i]
         assert row["path"] == name and row["id"] == count + i and row["layer"] == 2
         assert row["reason"] == (None if value else "marker")
-        assert row["sha256"] == (digest(value)[7:] if value else None)
+        assert row["sha256"] == (digest(value, bare=True) if value else None)
     print(len(rows), "rows", sum(layer["bytes"] for layer in report["layers"]), "bytes",
           round(elapsed, 3), "s", peak[0], "KiB sampled peak RSS")
 

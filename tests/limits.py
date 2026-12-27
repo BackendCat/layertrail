@@ -19,7 +19,7 @@ def scan(chunk, count, tail, reason):
     checksum.update(tail)
     parts.extend([packed.compress(tail), packed.flush()])
     config = encode({"os": "linux", "rootfs": {"type": "layers", "diff_ids": ["sha256:" + checksum.hexdigest()]}})
-    name = digest(config)[7:] + ".json"
+    name = digest(config, bare=True) + ".json"
     manifest = encode([{"Config": name, "Layers": ["layer.tar"]}])
     source = tar([(name, config), ("layer.tar", b"".join(parts)), ("manifest.json", manifest)])
     result = subprocess.run([PROGRAM], input=source, capture_output=True, timeout=600)

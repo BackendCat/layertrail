@@ -29,7 +29,7 @@ class Stream(unittest.TestCase):
             data = first + gzip.compress(b"") + gzip.compress(block[500100:])
             self.assertEqual(gzip.decompress(data), block)
             rows = report(saved(block, data))["visible"]
-            self.assertEqual(rows[0]["sha256"], digest(payload)[7:])
+            self.assertEqual(rows[0]["sha256"], digest(payload, bare=True))
             self.assertEqual(rows[1]["header"], 512 + (len(payload) + 511) // 512 * 512)
             for i in [3, len(header), len(first) - 8, len(data) - 1]:
                 bad = data[:i] + bytes([data[i] ^ 128]) + data[i+1:]
@@ -41,7 +41,7 @@ class Stream(unittest.TestCase):
         """A copy from a few bytes back reads what it has just written. Layers of up to 4 MiB go to Rattle's own inflate."""
         payload = b"".join(bytes(range(period)) * (700 // period) for period in range(1, 40))
         block = tar([("item", payload), ("rest", bytes(5 << 20))])
-        self.assertEqual(report(saved(block, gzip.compress(block)))["visible"][0]["sha256"], digest(payload)[7:])
+        self.assertEqual(report(saved(block, gzip.compress(block)))["visible"][0]["sha256"], digest(payload, bare=True))
 
     def test_expansion(self):
         block = tar([("file", bytes(5 << 20))])
@@ -53,7 +53,7 @@ class Stream(unittest.TestCase):
         block = tar([("item", payload)])
         frame = subprocess.check_output(["zstd", "-q", "-c", "-T1", "-3"], input=block, timeout=10)
         skip = struct.pack("<II", 0x184d2a50, 400000) + bytes(400000)
-        self.assertEqual(report(saved(block, skip + frame))["visible"][0]["sha256"], digest(payload)[7:])
+        self.assertEqual(report(saved(block, skip + frame))["visible"][0]["sha256"], digest(payload, bare=True))
         for bad in (frame[:-1], frame + skip[:-1], frame[:-1] + bytes([frame[-1] ^ 1])):
             self.assertIn("zstd", run(saved(block, bad), code=2))
 

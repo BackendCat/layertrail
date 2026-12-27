@@ -48,7 +48,7 @@ class Hostile(unittest.TestCase):
             source = image([block], oci=True, compressed=lambda _: stored)
             for kind in ("tar", "tar+gzip", "tar+zstd"):
                 edited = edit_manifest(source, lambda m: m["layers"][0].update(mediaType=OCI + "layer.v1." + kind))
-                self.assertEqual(report(edited)["layers"][0]["sha256"], digest(stored)[7:])
+                self.assertEqual(report(edited)["layers"][0]["sha256"], digest(stored, bare=True))
         repeated = image([block, block], oci=True)
         self.assertIn(b"1 repeated layer", run(repeated))
         self.assertEqual(report(repeated)["repeated_layers"], 1)
@@ -64,7 +64,7 @@ class Hostile(unittest.TestCase):
             files["manifest.json"] = encode([record])
             return tar(files.items())
 
-        self.assertEqual(report(source())["layers"][0]["sha256"], digest(layer)[7:])
+        self.assertEqual(report(source())["layers"][0]["sha256"], digest(layer, bare=True))
         descriptor["digest"] = digest(b"wrong")
         self.assertIn("descriptor digest", run(source(), code=2))
         descriptor["mediaType"] += "+encrypted"
@@ -196,9 +196,9 @@ class Hostile(unittest.TestCase):
         source = image([make(b"18 comment=size=9\n9 size=3\n")])
         rows = report(source)["visible"]
         self.assertEqual([(r["header"], r["size"]) for r in rows], [(1024, 3), (2048, 0)])
-        self.assertEqual(rows[0]["sha256"], digest(b"abc")[7:])
+        self.assertEqual(rows[0]["sha256"], digest(b"abc", bare=True))
         padded = report(image([make(b"9 size=4\n")]))
-        self.assertEqual(padded["visible"][0]["sha256"], digest(b"abc\0")[7:])
+        self.assertEqual(padded["visible"][0]["sha256"], digest(b"abc\0", bare=True))
         for bad in [b"9 size=3\n9 size=3\n", b"9 size=0\n", b"18 comment=size=9\n"]:
             run(image([make(bad)]), code=2)
 
@@ -210,7 +210,7 @@ class Hostile(unittest.TestCase):
                     out.seek(i * 32768)
                     out.write(b"spread")
                 out.truncate(1 << 20)
-            expected = digest(path.read_bytes())[7:]
+            expected = digest(path.read_bytes(), bare=True)
             for version in ("gnu", "0.0", "0.1", "1.0"):
                 fmt = ["--format=gnu"] if version == "gnu" else ["--format=pax", "--sparse-version=" + version]
                 block = subprocess.check_output(["tar", *fmt, "--sparse", "-cf", "-", "holes"],

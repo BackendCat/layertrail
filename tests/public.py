@@ -43,9 +43,6 @@ def verify(folder, report):
                 if member.isfile() and row["kind"] == "file":
                     assert row["size"] == member.size
                     with archive.extractfile(member) as src:
-                        h = hashlib.sha256()
-                        for part in iter(lambda: src.read(262144), b""):
-                            h.update(part)
-                        assert h.hexdigest() == row["sha256"]
+                        assert hashlib.file_digest(src, "sha256").hexdigest() == row["sha256"]
     assert next(it, None) is None
     return stored, decoded, len(explicit), config_path, layers

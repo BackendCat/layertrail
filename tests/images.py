@@ -9,8 +9,8 @@ import tarfile
 OCI = "application/vnd.oci.image."
 
 
-def digest(block):
-    return "sha256:" + hashlib.sha256(block).hexdigest()
+def digest(block, *, bare=False):
+    return ("" if bare else "sha256:") + hashlib.sha256(block).hexdigest()
 
 
 def encode(value):
@@ -65,8 +65,9 @@ def image(layers, name="layertrail-test", oci=False, compressed=False, adjust=No
         members["index.json"] = encode({"schemaVersion": 2, "manifests": [descriptor]})
         members["oci-layout"] = encode({"imageLayoutVersion": "1.0.0"})
     else:
-        key = digest(encode(config))[7:] + ".json"
-        members[key] = encode(config)
+        raw = encode(config)
+        key = digest(raw, bare=True) + ".json"
+        members[key] = raw
         paths = []
         for i, block in enumerate(layers):
             path = f"{i}/layer.tar"

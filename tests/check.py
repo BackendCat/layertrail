@@ -51,7 +51,7 @@ class ImageTests(unittest.TestCase):
         self.assertEqual([name for name, _ in entries(first[1])], ["app/.env", "app/config.json"])
         self.assertEqual(entries(second[1]), [("app/.wh..env", b""), ("app/config.json", b"{}\n")])
         self.assertEqual(json.loads(manifest[1])[0]["Config"], config[0])
-        self.assertEqual(config[0], digest(config[1])[7:] + ".json")
+        self.assertEqual(config[0], digest(config[1], bare=True) + ".json")
         self.assertIn(b"2 hidden file versions (1 deleted, 1 replaced) in 2 layers", run(demo))
         page = (ROOT / "README.md").read_text().split("## Install")[0]
         example, dive, leaks = re.findall(r"```text\n(.*?)```", page, re.S)
@@ -114,7 +114,7 @@ class ImageTests(unittest.TestCase):
     def test_save_alias(self):
         layer = tar([("thing", b"body")])
         config, _, (name, manifest) = entries(image([layer]))
-        target = digest(layer)[7:] + ".tar"
+        target = digest(layer, bare=True) + ".tar"
         alias = "a" * 64 + "/layer.tar"
         def saved(link, selected):
             return tar([config, (target, layer), (alias, (SYM, link)),
@@ -152,7 +152,7 @@ class ImageTests(unittest.TestCase):
         self.assertEqual(gone["alias"]["step"], 2)
         self.assertEqual(live["alias"]["step"], 3)
         self.assertEqual(live["other"]["origin"], gone["key"]["id"])
-        self.assertEqual(live["other"]["sha256"], digest(b"original")[7:])
+        self.assertEqual(live["other"]["sha256"], digest(b"original", bare=True))
         run(source, "--extract", "0", code=2)
         self.assertNotIn(b"original", run(source, "--list"))
         self.assertNotIn("history", answer)
@@ -166,10 +166,10 @@ class ImageTests(unittest.TestCase):
         archive = image([raw], oci=True)
         result = report(archive)
         parts = entries(archive)
-        self.assertEqual(result["manifest_sha256"], digest(parts[2][1])[7:])
+        self.assertEqual(result["manifest_sha256"], digest(parts[2][1], bare=True))
         self.assertEqual(legacy["config_sha256"], result["config_sha256"])
-        self.assertEqual(result["config_sha256"], digest(parts[0][1])[7:])
-        self.assertEqual(result["visible"][0]["sha256"], digest(b"original")[7:])
+        self.assertEqual(result["config_sha256"], digest(parts[0][1], bare=True))
+        self.assertEqual(result["visible"][0]["sha256"], digest(b"original", bare=True))
         self.assertNotIn(b"original", run(archive, "--json"))
 
     def test_masking_and_component_boundaries(self):
@@ -206,7 +206,7 @@ class ImageTests(unittest.TestCase):
             answer = report(image([layer]))
             self.assertEqual(answer["visible"][1]["path"], "a/" + name)
             self.assertEqual(answer["visible"][2]["origin"], 1)
-            self.assertEqual(answer["visible"][3]["sha256"], digest(("/a/" + name).encode())[7:])
+            self.assertEqual(answer["visible"][3]["sha256"], digest(("/a/" + name).encode(), bare=True))
             self.assertNotIn("target", answer["visible"][3])
 
     def test_layout_directory(self):
@@ -315,7 +315,7 @@ class ImageTests(unittest.TestCase):
         valid = header + struct.pack("<H", zlib.crc32(header) & 65535) + stream[10:]
         multi = gzip.compress(block[:3000]) + gzip.compress(block[3000:])
         for example in (stream, valid, multi):
-            self.assertEqual(report(compressed(example))["visible"][0]["sha256"], digest(b"ok")[7:])
+            self.assertEqual(report(compressed(example))["visible"][0]["sha256"], digest(b"ok", bare=True))
         for bad in (valid[:10] + b"!", stream[:-1], stream + b"extra", stream + gzip.compress(b"x"),
                     multi[:-2], stream[:-8] + bytes(4) + stream[-4:], stream[:3] + b"\x80" + stream[4:]):
             run(compressed(bad), code=2)
@@ -330,14 +330,14 @@ class ImageTests(unittest.TestCase):
             return magic + b"\xa0" + struct.pack("<I", len(raw)) + (8 * len(raw) + 1).to_bytes(3, "little") + raw
 
         archive = image([block], oci=True, compressed=frame)
-        self.assertEqual(report(archive)["visible"][0]["sha256"], digest(b"payload")[7:])
+        self.assertEqual(report(archive)["visible"][0]["sha256"], digest(b"payload", bare=True))
         for data in (frame(block)[:-1], frame(block) + b"extra", magic + b"\x00\x70" + bytes(3),
                      magic + b"\xa4" + frame(block)[5:] + bytes(4)):
             self.assertIn("zstd", run(image([block], oci=True, compressed=lambda _: data), code=2))
         split = frame(block[:50]) + frame(block[50:])
         skip = struct.pack("<II", 0x184D2A50, 3) + b"xyz"
         self.assertEqual(report(image([block], oci=True, compressed=lambda _: skip + split))
-                         ["visible"][0]["sha256"], digest(b"payload")[7:])
+                         ["visible"][0]["sha256"], digest(b"payload", bare=True))
         other = tar([("test", b"changed")])
         self.assertIn("diff_id", run(image([block], oci=True, compressed=lambda _: frame(other)), code=2))
 
@@ -353,7 +353,7 @@ class ImageTests(unittest.TestCase):
 
             with self.subTest(level=level):
                 answer = report(image([block], oci=True, compressed=encode))
-                self.assertEqual(answer["visible"][0]["sha256"], digest(data)[7:])
+                self.assertEqual(answer["visible"][0]["sha256"], digest(data, bare=True))
 
     def test_budget_and_special_members(self):
         for bad, reason in [
@@ -381,7 +381,7 @@ class ImageTests(unittest.TestCase):
         self.assertIn(b"2 hidden file versions", run(source))
         self.assertIn(br"d/a\nb", run(source, "--list"))
         self.assertIn(br'replaced "d/a\nb" from layer 1 step 2 unknown by layer 2', run(source))
-        self.assertEqual(answer["hidden"][2]["sha256"], digest(b"")[7:])
+        self.assertEqual(answer["hidden"][2]["sha256"], digest(b"", bare=True))
 
     def test_engine_habits(self):
         # A leading slash, and a link name left on an ordinary file.
@@ -422,7 +422,7 @@ class ImageTests(unittest.TestCase):
             inner = json.dumps({"schemaVersion": 2, "manifests": manifests}).encode()
             top = {"mediaType": "application/vnd.oci.image.index.v1+json", "digest": digest(inner), "size": len(inner)}
             files = dict(saved, **{"index.json": json.dumps({"schemaVersion": 2, "manifests": [top, top]}).encode(),
-                                   "blobs/sha256/" + digest(inner)[7:]: inner}, **more)
+                                   "blobs/sha256/" + digest(inner, bare=True): inner}, **more)
             return tar(files.items())
 
         chosen = {"manifest.json": choice}

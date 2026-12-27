@@ -104,11 +104,11 @@ class Damage(unittest.TestCase):
             items = list(pairs)
             doc = json.loads(items[3][1])
             doc["layers"][0].update(size=len(packed), digest=digest(packed))
-            items[1] = ("blobs/sha256/" + digest(packed)[7:], packed)
+            items[1] = ("blobs/sha256/" + digest(packed, bare=True), packed)
             data = encode(doc)
             top = json.loads(items[4][1])
             top["manifests"][0].update(size=len(data), digest=digest(data))
-            items[3] = ("blobs/sha256/" + digest(data)[7:], data)
+            items[3] = ("blobs/sha256/" + digest(data, bare=True), data)
             items[4] = ("index.json", encode(top))
             cases[label] = tar(items)
         for name, bad in cases.items():

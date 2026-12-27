@@ -52,7 +52,7 @@ def main(count, modes):
     blocks.extend([packed.compress(tail), packed.flush()])
     config = encode({"os": "linux", "architecture": "amd64",
                      "rootfs": {"type": "layers", "diff_ids": ["sha256:" + expected.hexdigest()]}})
-    name = digest(config)[7:] + ".json"
+    name = digest(config, bare=True) + ".json"
     manifest = encode([{"Config": name, "Layers": ["layer.tar"]}])
     meta = [(name, config), ("manifest.json", manifest)]
     with tempfile.TemporaryDirectory() as tmp:
