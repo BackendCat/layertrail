@@ -17,10 +17,9 @@ pub struct Store {
     index: BTreeMap<String, Location>,
 }
 
-fn open(name: &str) -> Check<File> {
+fn open(name: &str) -> io::Result<File> {
     // Refuse links and avoid blocking on a FIFO before checking file type.
-    OpenOptions::new().read(true).custom_flags(0o400000 | 0o4000)
-        .open(name).map_err(|_| "cannot open the archive or a part of the layout")
+    OpenOptions::new().read(true).custom_flags(0o400000 | 0o4000).open(name)
 }
 
 // A slice of one regular file or a private, segmented stdin spool.
@@ -153,7 +152,7 @@ impl Store {
             if io::stdin().is_terminal() { return Err("no image, try docker save IMAGE | layertrail or see --help"); }
             Source::spool()?
         } else {
-            let file = open(path)?;
+            let file = open(path).map_err(|_| "cannot open the archive or folder, check the path. A link is refused")?;
             if file.metadata().map_err(|_| "input metadata")?.is_dir() {
                 return Ok(Self { directory: Some(file), archive: None, index });
             }
@@ -204,7 +203,8 @@ impl Store {
                 if part.is_empty() || part == "." || part == ".." || part.contains('\0') {
                     return Err("unsafe layout path");
                 }
-                let file = open(&child(parent.as_ref().unwrap_or(root), part))?;
+                let file = open(&child(parent.as_ref().unwrap_or(root), part))
+                    .map_err(|_| "a part of the OCI layout is missing, unreadable or a link")?;
                 let Some(next) = parts.next() else { return Source::file(file, limit); };
                 if !file.metadata().map_err(|_| "layout metadata")?.is_dir() {
                     return Err("layout parent type");

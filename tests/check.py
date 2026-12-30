@@ -214,6 +214,14 @@ class ImageTests(unittest.TestCase):
             self.assertEqual(answer["visible"][3]["sha256"], digest(("/a/" + name).encode(), bare=True))
             self.assertNotIn("target", answer["visible"][3])
 
+    def test_missing_input_is_not_called_a_part_of_a_layout(self):
+        with tempfile.TemporaryDirectory() as folder:
+            reason = run(b"", str(Path(folder, "private.tar")), code=2)
+
+        self.assertIn("check the path", reason)
+        self.assertNotIn("layout", reason)
+        self.assertNotIn("private", reason)
+
     def test_layout_directory(self):
         source = image([tar([("x", b"x")])], oci=True, compressed=True)
         with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as folder:
@@ -229,7 +237,7 @@ class ImageTests(unittest.TestCase):
             original = Path(folder) / "blobs"
             original.rename(Path(folder) / "moved")
             original.symlink_to("moved")
-            run(b"", folder, code=2)
+            self.assertIn("part of the OCI layout", run(b"", folder, code=2))
 
     def test_refusals(self):
         for bad, reason in [
