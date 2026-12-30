@@ -75,7 +75,8 @@ Reads what docker save and podman save write, and OCI archives or folders.
   --list                 name every file, hidden or visible
   --json                 the same as JSON, schema 2
   --history              add the build steps and the names of variables
-  --example              write a small made-up image to stdout
+  --example              write a small made-up image to stdout, to try it:
+                         layertrail --example | layertrail
   --version, --help
 
 Exit status: 0 the image was read, 1 a pattern matched, 2 no result.

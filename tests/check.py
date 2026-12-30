@@ -44,6 +44,9 @@ def entries(block):
 
 
 class ImageTests(unittest.TestCase):
+    def test_help_shows_how_to_read_the_example(self):
+        self.assertIn("layertrail --example | layertrail\n", run(b"", "--help").decode())
+
     def test_example(self):
         demo = run(b"", "--example")
         self.assertEqual(demo, run(b"", "--example"))
